@@ -171,9 +171,9 @@ Dart or build packages installed. The Docker storage filesystem needs at
 least 18 GiB free. Allow up to 12 hours per image job in the runner settings.
 
 The pipeline runs at most one image job at a time across this project. The
-10-core, 16 GB runner uses four compile jobs per build
-(`CIVILIGHT_BUILD_JOBS=4`). If the runner runs out of memory, lower the value
-in `ci/flavor_matrix.dart` to `2` or `1`. Each image boots with
+10-core, 16 GB runner uses six compile jobs per build
+(`CIVILIGHT_BUILD_JOBS=6`). If the runner runs out of memory, lower the value
+in `ci/flavor_matrix.dart` to `4`, `2`, or `1`. Each image boots with
 UEFI and NVMe in QEMU. The individual job artifacts contain the verified
 login screenshot: GDM and SDDM on Wayland (`gui.png`), or tuigreet on tty2
 and the minimal console (`login.png`). The jobs also upload any QEMU serial
@@ -182,12 +182,17 @@ and the raw image and root password are not uploaded.
 
 GitLab jobs on the same Docker host share the `civilight-portage-v1-<project-id>`
 volume. It contains distfiles and locally compiled packages, not image
-workspaces or credentials. The first build populates it; later builds reuse
-binary packages only when Portage accepts their USE flags and dependencies.
-Keep the volume on a trusted runner. To reset it or reclaim disk space,
-remove it with `docker volume rm` when no image jobs are running; the next job
-recreates it. Bump the cache version in `ci/flavor_matrix.dart` when changing
-the build profile, toolchain ABI, or build flags in ways Portage cannot detect.
+workspaces or credentials. Portage writes each completed binary directly to
+the volume, so an interrupted or failed job does not discard packages it
+already built. Later jobs reuse only packages with compatible USE flags and
+dependencies. Between builds, the cache keeps the newest complete version
+per package, repository, and primary SLOT; it keeps same-version variants
+and lets Portage reindex after pruning. It also trims the oldest entries
+when binpkgs exceed 8 GiB or distfiles exceed 6 GiB. These are between-job
+budgets, not a filesystem quota. Keep the volume on a trusted runner. To reset
+it, remove the volume when no image jobs are running; the next job recreates
+it. Bump the cache version in `ci/flavor_matrix.dart` when changing the build
+profile, toolchain ABI, or build flags in ways Portage cannot detect.
 
 The [GitHub Actions configuration](.github/workflows/image.yml) remains in
 the repository.

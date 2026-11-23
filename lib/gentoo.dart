@@ -79,7 +79,8 @@ class Gentoo {
     if (cache != null) ...[
       'DISTDIR=$cacheMount/distfiles',
       'PKGDIR=$cacheMount/binpkgs',
-      'FEATURES=buildpkg',
+      'FEATURES=buildpkg -pkgdir-index-trusted',
+      'BINPKG_FORMAT=gpkg',
     ],
   ];
 

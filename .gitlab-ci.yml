@@ -15,6 +15,9 @@ discover:
       --workdir /src dart:3.14.1 dart analyze
     - >-
       docker run --rm --mount "type=bind,src=$CI_PROJECT_DIR,dst=/src,readonly"
+      --workdir /src dart:3.14.1 dart run test/portage_cache_test.dart
+    - >-
+      docker run --rm --mount "type=bind,src=$CI_PROJECT_DIR,dst=/src,readonly"
       --workdir /src dart:3.14.1 dart run ci/flavor_matrix.dart --gitlab
       > image-pipeline.yml
   artifacts:

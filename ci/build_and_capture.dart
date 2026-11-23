@@ -3,6 +3,7 @@ import 'dart:io';
 
 import '../lib/commands.dart';
 import '../lib/gentoo.dart' show download;
+import '../lib/portage_cache.dart';
 import 'capture_login.dart';
 
 const weeklyKey = '13EBBDBEDE7A12775DFDB1BABB572E0E2D182910';
@@ -244,24 +245,27 @@ Future<void> inGitLabContainer(String? flavor) async {
     );
   }
   final workspace = Directory('/var/tmp');
-  await requireSpace(workspace.path, 18 * gib);
-  final artifacts = await Directory(
-    '/artifacts/${flavor == null ? 'minimal' : 'flavor-$flavor'}',
-  ).create();
-  await run('chown', [owner, artifacts.path]);
-  final work = await workspace.createTemp('civilight-ci.');
-  try {
-    await inside(
-      flavor,
-      work: work.path,
-      source: repository.path,
-      artifacts: artifacts.path,
-      saveBuildLog: true,
-      portageCache: '/portage-cache',
-    );
-  } finally {
-    await run('chown', ['-R', owner, artifacts.path]);
-  }
+  final portageCache = Directory('/portage-cache');
+  await withPortageCache(portageCache, () async {
+    await requireSpace(workspace.path, 18 * gib);
+    final artifacts = await Directory(
+      '/artifacts/${flavor == null ? 'minimal' : 'flavor-$flavor'}',
+    ).create();
+    await run('chown', [owner, artifacts.path]);
+    final work = await workspace.createTemp('civilight-ci.');
+    try {
+      await inside(
+        flavor,
+        work: work.path,
+        source: repository.path,
+        artifacts: artifacts.path,
+        saveBuildLog: true,
+        portageCache: portageCache.path,
+      );
+    } finally {
+      await run('chown', ['-R', owner, artifacts.path]);
+    }
+  });
 }
 
 Future<void> main(List<String> args) async {

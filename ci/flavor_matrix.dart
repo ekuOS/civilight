@@ -34,7 +34,7 @@ Future<void> main(List<String> args) async {
         'image-${flavor['name']}': {
           'resource_group': 'civilight-image-build',
           'timeout': '12 hours',
-          'variables': {'CIVILIGHT_BUILD_JOBS': '4'},
+          'variables': {'CIVILIGHT_BUILD_JOBS': '6'},
           'before_script': [
             'mkdir -p out/ci',
             'docker run --rm --name "civilight-sdk-\$CI_JOB_ID" '

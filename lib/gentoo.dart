@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'commands.dart';
+import 'ebuild.dart';
 import 'flavor.dart' show applyOverlay;
 
 const autobuilds = 'https://distfiles.gentoo.org/releases/amd64/autobuilds';
@@ -145,6 +146,7 @@ class Gentoo {
       '${portageConfig.parent.path}/repos/civilight',
       at('/var/db/repos/'),
     ]);
+    await materializeEbuilds(Directory(at('/var/db/repos/civilight')));
     await copyPortageConfig('repos.conf/civilight.conf');
     await copyPortageConfig('package.mask/civilight-coreutils');
     await inside([

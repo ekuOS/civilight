@@ -32,14 +32,21 @@ Future<void> main(List<String> args) async {
       },
       for (final flavor in flavors)
         'image-${flavor['name']}': {
+          'image': 'fedora:44',
           'resource_group': 'civilight-image-build',
           'timeout': '12 hours',
           'variables': {'CIVILIGHT_BUILD_JOBS': '2'},
+          'before_script': [
+            'dnf -y install curl unzip',
+            'curl --fail --silent --show-error --location --retry 3 '
+                'https://storage.googleapis.com/dart-archive/channels/stable/'
+                'release/3.14.1/sdk/dartsdk-linux-x64-release.zip '
+                '--output /tmp/dartsdk.zip',
+            'unzip -q /tmp/dartsdk.zip -d /opt',
+          ],
           'script': [
-            if (flavor['src']!.isEmpty)
-              'dart run ci/build_and_capture.dart'
-            else
-              'dart run ci/build_and_capture.dart --src ${flavor['src']}',
+            '/opt/dart-sdk/bin/dart run ci/build_and_capture.dart --gitlab'
+                '${flavor['src']!.isEmpty ? '' : ' --src ${flavor['src']}'}',
           ],
           'artifacts': {
             'name': '${flavor['name']}-login',

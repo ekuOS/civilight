@@ -163,12 +163,11 @@ dart run run.dart /path/to/civilight.raw
 
 The [GitLab pipeline](https://gitlab.nexryai.me/ekuOS/civilight/-/pipelines)
 discovers the directories immediately under `src/` and builds each one plus
-the minimal image. The `ubuntu` runner needs an x86-64 Linux shell executor,
-Dart on `PATH`, Docker access, and noninteractive `sudo` for temporary
-workspace creation and cleanup. Set `CIVILIGHT_CI_WORKSPACE` to a directory
-on a larger disk if the default locations lack 18 GiB of free space.
-Use a dedicated runner for these trusted builds: the builder uses privileged
-Docker containers. Allow up to 12 hours per image job in the runner settings.
+the minimal image. The `ubuntu` runner needs an x86-64 privileged Docker
+executor for these trusted builds. The jobs supply their own Dart SDK and
+run the builder directly in a Fedora container. Set `CIVILIGHT_CI_WORKSPACE`
+to a mounted directory on a larger disk if the checkout filesystem has less
+than 18 GiB free. Allow up to 12 hours per image job in the runner settings.
 
 The pipeline runs at most one image job at a time across this project, with
 two compile jobs per build (`CIVILIGHT_BUILD_JOBS`). Each image boots with

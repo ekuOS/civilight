@@ -17,7 +17,18 @@ int buildJobs() {
   return jobs;
 }
 
-Future<void> inside(String? flavor) async {
+Directory get repository => File.fromUri(Platform.script).parent.parent;
+
+Future<Directory> artifactDirectory(String? flavor) => Directory(
+  '${repository.path}/out/ci/${flavor == null ? 'minimal' : 'flavor-$flavor'}',
+).create(recursive: true);
+
+Future<void> inside(
+  String? flavor, {
+  String work = '/work',
+  String source = '/src',
+  String artifacts = '/artifacts',
+}) async {
   final dart = Platform.resolvedExecutable;
   final loginScreen = loginScreenFor(flavor);
   final jobs = buildJobs();
@@ -52,7 +63,6 @@ Future<void> inside(String? flavor) async {
     'util-linux',
     'xz',
   ]);
-  const work = '/work';
   final gnupg = await Directory('$work/gnupg').create();
   await run('chmod', ['0700', gnupg.path]);
   final gpg = ['--batch', '--homedir', gnupg.path];
@@ -86,7 +96,7 @@ Future<void> inside(String? flavor) async {
   final image = File('$work/civilight.raw');
   await run(dart, [
     'run',
-    '/src/build.dart',
+    '$source/build.dart',
     if (flavor != null) ...['--src', flavor, '--root-size-gib', '16'],
     '--gentoo-keyring',
     keyring,
@@ -100,17 +110,15 @@ Future<void> inside(String? flavor) async {
   await captureLogin(
     image,
     File('/usr/share/edk2/ovmf/OVMF.stateless.fd'),
-    Directory('/artifacts'),
+    Directory(artifacts),
     loginScreen: loginScreen,
   );
 }
 
 Future<void> inDocker(String? flavor) async {
   final jobs = buildJobs();
-  final repo = File.fromUri(Platform.script).parent.parent;
-  final artifacts = await Directory(
-    '${repo.path}/out/ci/${flavor == null ? 'minimal' : 'flavor-$flavor'}',
-  ).create(recursive: true);
+  final repo = repository;
+  final artifacts = await artifactDirectory(flavor);
   final sdk = File(Platform.resolvedExecutable).parent.parent.path;
   final workspace = Platform.environment['CIVILIGHT_CI_WORKSPACE'];
   final temp = Platform.environment['RUNNER_TEMP'] ?? Directory.systemTemp.path;
@@ -168,20 +176,53 @@ Future<void> inDocker(String? flavor) async {
   }
 }
 
+Future<void> inGitLabContainer(String? flavor) async {
+  try {
+    await capture('unshare', ['--mount', '--pid', '--fork', 'true']);
+  } on BuildFailure catch (error) {
+    throw BuildFailure(
+      'The ubuntu Docker runner must allow mount and PID namespaces '
+      '(configure a trusted, privileged runner). $error',
+    );
+  }
+  final workspace = Directory(
+    Platform.environment['CIVILIGHT_CI_WORKSPACE'] ?? repository.path,
+  ).absolute;
+  await requireSpace(workspace.path, 18 * gib);
+  final work = await workspace.createTemp('civilight-ci.');
+  try {
+    await inside(
+      flavor,
+      work: work.path,
+      source: repository.path,
+      artifacts: (await artifactDirectory(flavor)).path,
+    );
+  } finally {
+    await work.delete(recursive: true);
+  }
+}
+
 Future<void> main(List<String> args) async {
   try {
     final container = args.isNotEmpty && args.first == '--inside';
-    final options = container ? args.sublist(1) : args;
+    final gitlab = args.isNotEmpty && args.first == '--gitlab';
+    final options = container || gitlab ? args.sublist(1) : args;
     if (options.isNotEmpty &&
         (options.length != 2 ||
             options.first != '--src' ||
             !RegExp(r'^[a-z0-9][a-z0-9_-]*$').hasMatch(options.last))) {
       throw const BuildFailure(
-        'Usage: dart run ci/build_and_capture.dart [--src NAME]',
+        'Usage: dart run ci/build_and_capture.dart [--gitlab] [--src NAME]',
       );
     }
     final flavor = options.isEmpty ? null : options.last;
-    await (container ? inside(flavor) : inDocker(flavor));
+    if (gitlab) {
+      await inGitLabContainer(flavor);
+    } else if (container) {
+      await inside(flavor);
+    } else {
+      await inDocker(flavor);
+    }
   } on Exception catch (error) {
     stderr.writeln('[ERROR] $error');
     exitCode = 1;

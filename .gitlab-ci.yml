@@ -9,6 +9,7 @@ stages:
 discover:
   stage: discover
   tags: [ubuntu]
+  image: dart:3.14.1
   script:
     - dart analyze
     - dart run ci/flavor_matrix.dart --gitlab > image-pipeline.yml

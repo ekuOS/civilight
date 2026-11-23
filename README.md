@@ -159,17 +159,27 @@ dart run run.dart
 dart run run.dart /path/to/civilight.raw
 ```
 
-### GitHub Actions screenshot
+### GitLab CI login screenshots
 
-The [Build and boot Civilight workflow](https://github.com/ekuOS/civilight/actions/workflows/image.yml)
-discovers the directories immediately under `src/` and builds each one in
-parallel with the minimal image. Each image boots with UEFI and NVMe in QEMU.
-Download `flavor-NAME-screenshot` for the verified login screen. GNOME and
-Plasma use LightDM (`gui.png`); Sway starts greetd with tuigreet on tty2
-(`login.png`), leaving tty1 available for the boot console. `minimal-screenshot`
-contains the regular console login. These checks do not sign in to a session.
-Each job also publishes its own serial log and last screen on boot timeout.
-The raw image and its generated root password are not uploaded.
+The [GitLab pipeline](https://gitlab.nexryai.me/ekuOS/civilight/-/pipelines)
+discovers the directories immediately under `src/` and builds each one plus
+the minimal image. The `ubuntu` runner needs an x86-64 Linux shell executor,
+Dart on `PATH`, Docker access, and noninteractive `sudo` for temporary
+workspace creation and cleanup. Set `CIVILIGHT_CI_WORKSPACE` to a directory
+on a larger disk if the default locations lack 18 GiB of free space.
+Use a dedicated runner for these trusted builds: the builder uses privileged
+Docker containers. Allow up to 12 hours per image job in the runner settings.
+
+The pipeline runs at most one image job at a time across this project, with
+two compile jobs per build (`CIVILIGHT_BUILD_JOBS`). Each image boots with
+UEFI and NVMe in QEMU. The individual job artifacts contain the verified
+login screenshot: GDM and SDDM on Wayland (`gui.png`), or tuigreet on tty2
+and the minimal console (`login.png`). The jobs also upload any QEMU serial
+log and last screen they collected. These checks do not sign in to a session,
+and the raw image and root password are not uploaded.
+
+The [GitHub Actions configuration](.github/workflows/image.yml) remains in
+the repository.
 
 ## Write and boot
 

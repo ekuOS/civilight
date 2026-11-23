@@ -1,0 +1,26 @@
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web")'
+
+stages:
+  - discover
+  - verify
+
+discover:
+  stage: discover
+  tags: [ubuntu]
+  script:
+    - dart analyze
+    - dart run ci/flavor_matrix.dart --gitlab > image-pipeline.yml
+  artifacts:
+    paths:
+      - image-pipeline.yml
+    expire_in: 1 day
+
+verify-images:
+  stage: verify
+  trigger:
+    include:
+      - artifact: image-pipeline.yml
+        job: discover
+    strategy: depend

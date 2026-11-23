@@ -5,10 +5,23 @@ import '../lib/gentoo.dart' show download;
 import 'capture_login.dart';
 
 const weeklyKey = '13EBBDBEDE7A12775DFDB1BABB572E0E2D182910';
+const jobsVariable = 'CIVILIGHT_BUILD_JOBS';
+
+int buildJobs() {
+  final value = Platform.environment[jobsVariable];
+  if (value == null) return Platform.numberOfProcessors;
+  final jobs = int.tryParse(value);
+  if (jobs == null || jobs < 1) {
+    throw const BuildFailure('$jobsVariable must be a positive integer.');
+  }
+  return jobs;
+}
 
 Future<void> inside(String? flavor) async {
   final dart = Platform.resolvedExecutable;
   final loginScreen = loginScreenFor(flavor);
+  final jobs = buildJobs();
+  stdout.writeln('Building with $jobs compile job(s).');
   await run('dnf', [
     '-y',
     'install',
@@ -80,7 +93,7 @@ Future<void> inside(String? flavor) async {
     '--root-password-file',
     password,
     '--jobs',
-    '${Platform.numberOfProcessors}',
+    '$jobs',
     '--output',
     image.path,
   ]);
@@ -93,15 +106,17 @@ Future<void> inside(String? flavor) async {
 }
 
 Future<void> inDocker(String? flavor) async {
+  final jobs = buildJobs();
   final repo = File.fromUri(Platform.script).parent.parent;
   final artifacts = await Directory(
     '${repo.path}/out/ci/${flavor == null ? 'minimal' : 'flavor-$flavor'}',
   ).create(recursive: true);
   final sdk = File(Platform.resolvedExecutable).parent.parent.path;
+  final workspace = Platform.environment['CIVILIGHT_CI_WORKSPACE'];
   final temp = Platform.environment['RUNNER_TEMP'] ?? Directory.systemTemp.path;
   // Hosted runners may have a separate, larger temporary disk mounted on /mnt.
   String? parent;
-  for (final path in ['/mnt', temp]) {
+  for (final path in {if (workspace != null) workspace, '/mnt', temp}) {
     if (!await Directory(path).exists()) continue;
     try {
       await requireSpace(path, 18 * gib);
@@ -113,7 +128,8 @@ Future<void> inDocker(String? flavor) async {
   }
   if (parent == null) {
     throw const BuildFailure(
-      'CI needs an 18 GiB build workspace on /mnt or RUNNER_TEMP.',
+      'CI needs an 18 GiB build workspace. Set CIVILIGHT_CI_WORKSPACE '
+      'to a directory on a larger disk.',
     );
   }
   final work = await capture('sudo', [
@@ -129,6 +145,8 @@ Future<void> inDocker(String? flavor) async {
       '--rm',
       '--privileged',
       '--network=host',
+      '--env',
+      '$jobsVariable=$jobs',
       '--mount',
       'type=bind,src=${repo.path},dst=/src,readonly',
       '--mount',

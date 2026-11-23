@@ -170,8 +170,10 @@ container with a temporary Dart SDK volume; the runner host does not need
 Dart or build packages installed. The Docker storage filesystem needs at
 least 18 GiB free. Allow up to 12 hours per image job in the runner settings.
 
-The pipeline runs at most one image job at a time across this project, with
-two compile jobs per build (`CIVILIGHT_BUILD_JOBS`). Each image boots with
+The pipeline runs at most one image job at a time across this project. The
+10-core, 16 GB runner uses four compile jobs per build
+(`CIVILIGHT_BUILD_JOBS=4`). If the runner runs out of memory, lower the value
+in `ci/flavor_matrix.dart` to `2` or `1`. Each image boots with
 UEFI and NVMe in QEMU. The individual job artifacts contain the verified
 login screenshot: GDM and SDDM on Wayland (`gui.png`), or tuigreet on tty2
 and the minimal console (`login.png`). The jobs also upload any QEMU serial

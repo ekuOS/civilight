@@ -178,6 +178,15 @@ and the minimal console (`login.png`). The jobs also upload any QEMU serial
 log and last screen they collected. These checks do not sign in to a session,
 and the raw image and root password are not uploaded.
 
+GitLab jobs on the same Docker host share the `civilight-portage-v1-<project-id>`
+volume. It contains distfiles and locally compiled packages, not image
+workspaces or credentials. The first build populates it; later builds reuse
+binary packages only when Portage accepts their USE flags and dependencies.
+Keep the volume on a trusted runner. To reset it or reclaim disk space,
+remove it with `docker volume rm` when no image jobs are running; the next job
+recreates it. Bump the cache version in `ci/flavor_matrix.dart` when changing
+the build profile, toolchain ABI, or build flags in ways Portage cannot detect.
+
 The [GitHub Actions configuration](.github/workflows/image.yml) remains in
 the repository.
 

@@ -71,6 +71,7 @@ Future<void> inside(
   String source = '/src',
   String artifacts = '/artifacts',
   bool saveBuildLog = false,
+  String? portageCache,
 }) async {
   final dart = Platform.resolvedExecutable;
   final loginScreen = loginScreenFor(flavor);
@@ -148,6 +149,7 @@ Future<void> inside(
     password,
     '--jobs',
     '$jobs',
+    if (portageCache != null) ...['--portage-cache', portageCache],
     '--output',
     image.path,
   ];
@@ -255,6 +257,7 @@ Future<void> inGitLabContainer(String? flavor) async {
       source: repository.path,
       artifacts: artifacts.path,
       saveBuildLog: true,
+      portageCache: '/portage-cache',
     );
   } finally {
     await run('chown', ['-R', owner, artifacts.path]);

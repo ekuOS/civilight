@@ -25,6 +25,7 @@ Build a Gentoo AMD64 UEFI disk image with mkosi.
   --temp-dir DIR           Parent for build workspaces (default: output directory)
   --root-size-gib N        Minimum Btrfs root partition size (default: 8)
   --jobs N                 Parallel compiler jobs (default: 2)
+  --portage-cache DIR      Reuse trusted distfiles and locally built packages
   --help                   Show this help
 
 Run as an ordinary user with subordinate UID/GID mappings, or as root.
@@ -49,6 +50,7 @@ class Options {
             '--temp-dir',
             '--root-size-gib',
             '--jobs',
+            '--portage-cache',
           };
     for (var i = 0; i < args.length; i += 2) {
       final key = args[i];
@@ -242,6 +244,9 @@ Future<void> build(Options options) async {
       Directory('${work.path}/root'),
       jobs,
       Directory.fromUri(script.resolve('config/portage/')),
+      cache: options.values.containsKey('--portage-cache')
+          ? Directory(options.path('--portage-cache'))
+          : null,
     );
     await gentoo.unpack(archive);
 

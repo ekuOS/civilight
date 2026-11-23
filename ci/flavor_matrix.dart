@@ -46,6 +46,7 @@ Future<void> main(List<String> args) async {
                 '--network=host --env CIVILIGHT_BUILD_JOBS '
                 '--env "CIVILIGHT_ARTIFACT_OWNER=\$(id -u):\$(id -g)" '
                 '--mount "type=volume,src=civilight-sdk-\$CI_JOB_ID,dst=/sdk,readonly" '
+                '--mount "type=volume,src=civilight-portage-v1-\$CI_PROJECT_ID,dst=/portage-cache" '
                 '--mount "type=bind,src=\$CI_PROJECT_DIR,dst=/src,readonly" '
                 '--mount "type=bind,src=\$CI_PROJECT_DIR/out/ci,dst=/artifacts" '
                 'fedora:44 /sdk/dart/bin/dart /src/ci/build_and_capture.dart --gitlab'

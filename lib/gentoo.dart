@@ -68,10 +68,30 @@ Future<List<String>> readPackages(File file) async {
 }
 
 class Gentoo {
-  Gentoo(this.root, this.jobs, this.portageConfig);
+  Gentoo(this.root, this.jobs, this.portageConfig, {this.cache});
   final Directory root;
   final int jobs;
   final Directory portageConfig;
+  final Directory? cache;
+  static const cacheMount = '/var/cache/civilight';
+
+  List<String> get cacheEnvironment => [
+    if (cache != null) ...[
+      'DISTDIR=$cacheMount/distfiles',
+      'PKGDIR=$cacheMount/binpkgs',
+      'FEATURES=buildpkg',
+    ],
+  ];
+
+  List<String> get localBinpkgs => [
+    if (cache == null)
+      '--usepkg=n'
+    else ...[
+      '--usepkg',
+      '--binpkg-respect-use=y',
+      '--binpkg-changed-deps=y',
+    ],
+  ];
   String at(String path) => '${root.path}$path';
 
   Future<void> write(String path, String contents) async {
@@ -123,14 +143,21 @@ class Gentoo {
       'emerge',
       '--color=n',
       '--getbinpkg=n',
-      '--usepkg=n',
       '--exclude=$glibcName $kernelName',
     ];
     // Avoid compiling a bootstrap Rust toolchain from source.
-    await inside([...source, '--oneshot', 'dev-lang/rust-bin']);
+    await inside([
+      if (cache != null) 'DISTDIR=$cacheMount/distfiles',
+      ...source,
+      '--usepkg=n',
+      '--oneshot',
+      'dev-lang/rust-bin',
+    ]);
     await inside([
       targetKernel,
+      ...cacheEnvironment,
       ...source,
+      ...localBinpkgs,
       'sys-apps/uutils-coreutils',
       'app-admin/sudo-rs',
     ]);
@@ -407,10 +434,11 @@ EXTRAVERSION =
       await checkToolchain();
       await inside([
         targetKernel,
+        ...cacheEnvironment,
         'emerge',
         '--color=n',
         '--getbinpkg=n',
-        '--usepkg=n',
+        ...localBinpkgs,
         '--exclude=$glibcName $kernelName',
         '--update',
         '--newuse',
@@ -434,14 +462,16 @@ EXTRAVERSION =
       if (packages.isNotEmpty) {
         await inside([
           targetKernel,
+          ...cacheEnvironment,
           'emerge',
           '--color=n',
           if (overlay == null) ...[
             '--getbinpkg=n',
-            '--usepkg=n',
+            ...localBinpkgs,
           ] else ...[
             '--getbinpkg',
             '--binpkg-respect-use=y',
+            if (cache != null) '--binpkg-changed-deps=y',
             '--autounmask=n',
           ],
           '--exclude=$glibcName $kernelName',
@@ -592,6 +622,16 @@ After=systemd-growfs-root.service
       for (final (name, mode) in [('/sys', '--rbind'), ('/proc', '--bind')]) {
         await run('mount', [mode, name, at(name)]);
         mounted.add(at(name));
+      }
+      if (cache case final directory?) {
+        for (final name in ['distfiles', 'binpkgs']) {
+          final source = await Directory('${directory.path}/$name')
+              .create(recursive: true);
+          final target = at('$cacheMount/$name');
+          await Directory(target).create(recursive: true);
+          await run('mount', ['--bind', source.path, target]);
+          mounted.add(target);
+        }
       }
       await action();
     } finally {

@@ -32,21 +32,29 @@ Future<void> main(List<String> args) async {
       },
       for (final flavor in flavors)
         'image-${flavor['name']}': {
-          'image': 'fedora:44',
           'resource_group': 'civilight-image-build',
           'timeout': '12 hours',
           'variables': {'CIVILIGHT_BUILD_JOBS': '2'},
           'before_script': [
-            'dnf -y install curl unzip',
-            'curl --fail --silent --show-error --location --retry 3 '
-                'https://storage.googleapis.com/dart-archive/channels/stable/'
-                'release/3.14.1/sdk/dartsdk-linux-x64-release.zip '
-                '--output /tmp/dartsdk.zip',
-            'unzip -q /tmp/dartsdk.zip -d /opt',
+            'mkdir -p out/ci',
+            'docker run --rm --name "civilight-sdk-\$CI_JOB_ID" '
+                '--mount "type=volume,src=civilight-sdk-\$CI_JOB_ID,dst=/sdk" '
+                'dart:3.14.1 cp -a /usr/lib/dart /sdk/',
           ],
           'script': [
-            '/opt/dart-sdk/bin/dart run ci/build_and_capture.dart --gitlab'
+            'docker run --rm --name "civilight-build-\$CI_JOB_ID" --privileged '
+                '--network=host --env CIVILIGHT_BUILD_JOBS '
+                '--env "CIVILIGHT_ARTIFACT_OWNER=\$(id -u):\$(id -g)" '
+                '--mount "type=volume,src=civilight-sdk-\$CI_JOB_ID,dst=/sdk,readonly" '
+                '--mount "type=bind,src=\$CI_PROJECT_DIR,dst=/src,readonly" '
+                '--mount "type=bind,src=\$CI_PROJECT_DIR/out/ci,dst=/artifacts" '
+                'fedora:44 /sdk/dart/bin/dart /src/ci/build_and_capture.dart --gitlab'
                 '${flavor['src']!.isEmpty ? '' : ' --src ${flavor['src']}'}',
+          ],
+          'after_script': [
+            'docker rm -f "civilight-sdk-\$CI_JOB_ID" "civilight-build-\$CI_JOB_ID" '
+                '>/dev/null 2>&1 || true',
+            'docker volume rm "civilight-sdk-\$CI_JOB_ID"',
           ],
           'artifacts': {
             'name': '${flavor['name']}-login',

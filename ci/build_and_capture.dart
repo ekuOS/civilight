@@ -182,23 +182,31 @@ Future<void> inGitLabContainer(String? flavor) async {
   } on BuildFailure catch (error) {
     throw BuildFailure(
       'The ubuntu Docker runner must allow mount and PID namespaces '
-      '(configure a trusted, privileged runner). $error',
+      '(run the Fedora build container in privileged mode). $error',
     );
   }
-  final workspace = Directory(
-    Platform.environment['CIVILIGHT_CI_WORKSPACE'] ?? repository.path,
-  ).absolute;
+  final owner = Platform.environment['CIVILIGHT_ARTIFACT_OWNER'];
+  if (owner == null || !RegExp(r'^\d+:\d+$').hasMatch(owner)) {
+    throw const BuildFailure(
+      'CIVILIGHT_ARTIFACT_OWNER must be a UID:GID pair.',
+    );
+  }
+  final workspace = Directory('/var/tmp');
   await requireSpace(workspace.path, 18 * gib);
+  final artifacts = await Directory(
+    '/artifacts/${flavor == null ? 'minimal' : 'flavor-$flavor'}',
+  ).create();
+  await run('chown', [owner, artifacts.path]);
   final work = await workspace.createTemp('civilight-ci.');
   try {
     await inside(
       flavor,
       work: work.path,
       source: repository.path,
-      artifacts: (await artifactDirectory(flavor)).path,
+      artifacts: artifacts.path,
     );
   } finally {
-    await work.delete(recursive: true);
+    await run('chown', ['-R', owner, artifacts.path]);
   }
 }
 

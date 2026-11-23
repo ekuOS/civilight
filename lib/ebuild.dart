@@ -3,6 +3,115 @@ import 'dart:io';
 
 import 'commands.dart';
 
+String renderEbuild(Object? data) {
+  const metadata = {
+    'description': 'DESCRIPTION',
+    'homepage': 'HOMEPAGE',
+    'license': 'LICENSE',
+    'slot': 'SLOT',
+    'keywords': 'KEYWORDS',
+    'use': 'IUSE',
+    'requiredUse': 'REQUIRED_USE',
+    'dependencies': 'RDEPEND',
+  };
+  if (data is! Map<String, dynamic> ||
+      data.keys.any((key) => key != 'install' && !metadata.containsKey(key))) {
+    throw const FormatException('Expected structured ebuild metadata.');
+  }
+  String field(Object? value, String name) {
+    if (value is String &&
+        value.isNotEmpty &&
+        !value.contains(RegExp(r'[\r\n\x00]'))) {
+      return value;
+    }
+    throw FormatException('Expected a nonempty single-line $name.');
+  }
+
+  List<String> fields(Object? value, String name) {
+    if (value is! List || value.isEmpty) {
+      throw FormatException('Expected a nonempty $name array.');
+    }
+    return [for (final item in value) field(item, name)];
+  }
+
+  String quote(String value) => "'${value.replaceAll("'", "'\\''")}'";
+
+  final install = data['install'];
+  const installKeys = {
+    'directory',
+    'target',
+    'appletPrefix',
+    'applets',
+    'aliases',
+  };
+  if (install is! Map<String, dynamic> ||
+      install.keys.any((key) => !installKeys.contains(key))) {
+    throw const FormatException('Expected structured symlink install options.');
+  }
+  String filename(Object? value, String key) {
+    final name = field(value, key);
+    if (!RegExp(r'^(?:\[|[A-Za-z0-9_][A-Za-z0-9_.+-]*)$').hasMatch(name)) {
+      throw FormatException('Invalid filename in $key.');
+    }
+    return name;
+  }
+
+  final directory = field(install['directory'], 'install.directory');
+  if (!directory.startsWith('/') ||
+      directory
+          .substring(1)
+          .split('/')
+          .any(
+            (component) =>
+                !RegExp(r'^[A-Za-z0-9_][A-Za-z0-9_.+-]*$').hasMatch(component),
+          )) {
+    throw const FormatException('Expected an absolute install directory.');
+  }
+  final target = filename(install['target'], 'install.target');
+  final prefix = filename(install['appletPrefix'], 'install.appletPrefix');
+  List<String> names(String key) => [
+    for (final name in fields(install[key], 'install.$key'))
+      filename(name, 'install.$key'),
+  ];
+  final applets = names('applets');
+  final aliases = names('aliases');
+  final output = StringBuffer('EAPI=8\n');
+  for (final entry in metadata.entries) {
+    final key = entry.key;
+    final value = switch (key) {
+      'description' ||
+      'homepage' ||
+      'license' ||
+      'slot' => field(data[key], key),
+      _ => fields(data[key], key).join(' '),
+    };
+    output.writeln('${entry.value}=${quote(value)}');
+  }
+  output.writeln(r'''
+DEPEND="${RDEPEND}"
+S="${WORKDIR}"
+
+src_install() {
+	local applet
+	local applets=(''');
+  for (final applet in applets) {
+    output.writeln('\t\t${quote(applet)}');
+  }
+  output.writeln('\t)');
+  output.writeln('\tfor applet in "\${applets[@]}"; do');
+  output.writeln(
+    '\t\t[[ -x "\${ESYSROOT}$directory/$prefix\${applet}" ]] || '
+    'die "Missing applet \${applet}"',
+  );
+  output.writeln('\t\tdosym ${quote(target)} "$directory/\${applet}"');
+  output.writeln('\tdone');
+  for (final alias in aliases) {
+    output.writeln('\tdosym ${quote(target)} ${quote('$directory/$alias')}');
+  }
+  output.writeln('}');
+  return output.toString();
+}
+
 /// Materialize ebuild sources in a staged copy of the local Portage repository.
 Future<void> materializeEbuilds(Directory repository) async {
   final sources = <File>[];
@@ -23,24 +132,16 @@ Future<void> materializeEbuilds(Directory repository) async {
     sources.add(entry);
   }
   for (final source in sources) {
-    final Object? data;
+    final String ebuild;
     try {
-      data = jsonDecode(await source.readAsString());
+      ebuild = renderEbuild(jsonDecode(await source.readAsString()));
     } on FormatException catch (error) {
-      throw BuildFailure('Invalid JSON in ${source.path}: ${error.message}');
-    }
-    if (data case {'lines': final List<dynamic> lines}
-        when lines.isNotEmpty &&
-            lines.every(
-              (line) => line is String && !line.contains(RegExp(r'[\r\n\x00]')),
-            )) {
-      final target = File(source.path.substring(0, source.path.length - 5));
-      await target.writeAsString('${lines.join('\n')}\n');
-      await source.delete();
-    } else {
       throw BuildFailure(
-        '${source.path} must contain a nonempty "lines" array of source lines.',
+        'Invalid ebuild source ${source.path}: ${error.message}',
       );
     }
+    final target = File(source.path.substring(0, source.path.length - 5));
+    await target.writeAsString(ebuild);
+    await source.delete();
   }
 }

@@ -69,6 +69,7 @@ Future<void> main(List<String> args) async {
                 'serial.log',
                 'last-screen.png',
                 'screen.txt',
+                'build.log.gz',
               ])
                 'out/ci/${flavor['name']}/$file',
             ],

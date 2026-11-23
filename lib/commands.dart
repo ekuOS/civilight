@@ -32,6 +32,7 @@ Future<void> run(
   String? cwd,
   Map<String, String> environment = const {},
   String? input,
+  void Function(String line)? onOutput,
 }) async {
   final process = await Process.start(
     command,
@@ -46,7 +47,11 @@ Future<void> run(
             .transform(const Utf8Decoder(allowMalformed: true))
             .transform(const LineSplitter())) {
       outOfSpace |= diskError.hasMatch(line);
-      output.writeln(line);
+      if (onOutput == null) {
+        output.writeln(line);
+      } else {
+        onOutput(line);
+      }
     }
   }
 

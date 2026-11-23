@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import '../lib/commands.dart';
@@ -23,11 +24,53 @@ Future<Directory> artifactDirectory(String? flavor) => Directory(
   '${repository.path}/out/ci/${flavor == null ? 'minimal' : 'flavor-$flavor'}',
 ).create(recursive: true);
 
+Future<void> buildWithLog(
+  String dart,
+  List<String> args,
+  String artifacts,
+) async {
+  final log = File('$artifacts/build.log');
+  final sink = log.openWrite();
+  final tail = <String>[];
+  final elapsed = Stopwatch()..start();
+  var latestPackage = '';
+  final heartbeat = Timer.periodic(const Duration(minutes: 1), (_) {
+    stdout.writeln(
+      'Build still running (${elapsed.elapsed.inMinutes} min) $latestPackage',
+    );
+  });
+  try {
+    await run(
+      dart,
+      args,
+      onOutput: (line) {
+        sink.writeln(line);
+        if (tail.length == 40) tail.removeAt(0);
+        tail.add(line);
+        if (line.startsWith('>>> Emerging ') ||
+            line.startsWith('>>> Installing (')) {
+          latestPackage = line;
+          stdout.writeln(line);
+        }
+      },
+    );
+  } on BuildFailure {
+    stderr.writeln(tail.join('\n'));
+    rethrow;
+  } finally {
+    heartbeat.cancel();
+    stdout.writeln('Image build elapsed: ${elapsed.elapsed}');
+    await sink.close();
+    await run('gzip', ['-f', '--', log.path]);
+  }
+}
+
 Future<void> inside(
   String? flavor, {
   String work = '/work',
   String source = '/src',
   String artifacts = '/artifacts',
+  bool saveBuildLog = false,
 }) async {
   final dart = Platform.resolvedExecutable;
   final loginScreen = loginScreenFor(flavor);
@@ -43,6 +86,7 @@ Future<void> inside(
     'edk2-ovmf',
     'glibc-gconv-extra',
     'gnupg2',
+    if (saveBuildLog) 'gzip',
     'mkosi',
     'mtools',
     'openssl',
@@ -94,7 +138,7 @@ Future<void> inside(
   if (status != 0)
     throw BuildFailure('Could not hash the CI password: $diagnostic');
   final image = File('$work/civilight.raw');
-  await run(dart, [
+  final buildArgs = [
     'run',
     '$source/build.dart',
     if (flavor != null) ...['--src', flavor, '--root-size-gib', '16'],
@@ -106,7 +150,13 @@ Future<void> inside(
     '$jobs',
     '--output',
     image.path,
-  ]);
+  ];
+  if (saveBuildLog) {
+    await buildWithLog(dart, buildArgs, artifacts);
+  } else {
+    await run(dart, buildArgs);
+  }
+  stdout.writeln('Starting QEMU login verification.');
   await captureLogin(
     image,
     File('/usr/share/edk2/ovmf/OVMF.stateless.fd'),
@@ -204,6 +254,7 @@ Future<void> inGitLabContainer(String? flavor) async {
       work: work.path,
       source: repository.path,
       artifacts: artifacts.path,
+      saveBuildLog: true,
     );
   } finally {
     await run('chown', ['-R', owner, artifacts.path]);

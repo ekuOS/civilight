@@ -1,0 +1,12 @@
+poly2tri declares a std::ostream operator; include its declaration explicitly
+instead of relying on transitive standard-library includes.
+
+--- a/contrib/poly2tri/poly2tri/common/shapes.h
++++ b/contrib/poly2tri/poly2tri/common/shapes.h
+@@ -34,5 +34,6 @@
+ 
+ #include <cmath>
+ #include <cstddef>
++#include <ostream>
+ #include <stdexcept>
+ #include <vector>

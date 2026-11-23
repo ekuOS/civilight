@@ -73,8 +73,8 @@ int comparePackageVersions(String a, String b) {
 
 Future<void> maintainPortageCache(
   Directory cache, {
-  int binpkgBudget = 8 * gib,
-  int distfileBudget = 6 * gib,
+  int binpkgBudget = 64 * gib,
+  int distfileBudget = 128 * gib,
 }) async {
   final packages = Directory('${cache.path}/binpkgs');
   final index = File('${packages.path}/Packages');

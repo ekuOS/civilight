@@ -188,7 +188,7 @@ already built. Later jobs reuse only packages with compatible USE flags and
 dependencies. Between builds, the cache keeps the newest complete version
 per package, repository, and primary SLOT; it keeps same-version variants
 and lets Portage reindex after pruning. It also trims the oldest entries
-when binpkgs exceed 8 GiB or distfiles exceed 6 GiB. These are between-job
+when binpkgs exceed 64 GiB or distfiles exceed 128 GiB. These are between-job
 budgets, not a filesystem quota. Keep the volume on a trusted runner. To reset
 it, remove the volume when no image jobs are running; the next job recreates
 it. Bump the cache version in `ci/flavor_matrix.dart` when changing the build

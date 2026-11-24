@@ -199,6 +199,8 @@ Future<void> captureLogin(
     unawaited(qemu.exitCode.then((code) => stopped = code));
     Qmp? qmp;
     try {
+      const greeterDelay = Duration(seconds: 20);
+      Stopwatch? sinceGraphicalTarget;
       final deadline = DateTime.now().add(
         Duration(minutes: graphical ? 15 : 8),
       );
@@ -219,7 +221,19 @@ Future<void> captureLogin(
         final booted = loginScreen == LoginScreen.console
             ? boot.contains('civilight login:')
             : boot.contains('Reached target Graphical Interface');
+        // graphical.target can be reached before GDM or SDDM draws its greeter.
+        if (graphical && booted && sinceGraphicalTarget == null) {
+          stdout.writeln(
+            'Graphical target reached; waiting ${greeterDelay.inSeconds}s '
+            'before capturing ${loginScreen.name}.',
+          );
+          sinceGraphicalTarget = Stopwatch()..start();
+        }
+        final greeterSettled =
+            !graphical ||
+            (sinceGraphicalTarget?.elapsed ?? Duration.zero) >= greeterDelay;
         if (booted &&
+            greeterSettled &&
             (loginScreen != LoginScreen.console &&
                     await FileSystemEntity.type(monitor) !=
                         FileSystemEntityType.notFound ||

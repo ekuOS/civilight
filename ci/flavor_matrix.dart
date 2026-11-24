@@ -58,11 +58,12 @@ Future<void> main(List<String> args) async {
             'docker volume rm "civilight-sdk-\$CI_JOB_ID"',
           ],
           'artifacts': {
-            'name': '${flavor['name']}-login',
+            'name': 'civilight-${flavor['name']}',
             'when': 'always',
             'expire_in': '14 days',
             'paths': [
               for (final file in [
+                'civilight.raw',
                 if (flavor['login'] == 'gdm' || flavor['login'] == 'sddm')
                   'gui.png'
                 else

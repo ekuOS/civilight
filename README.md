@@ -159,7 +159,7 @@ dart run run.dart
 dart run run.dart /path/to/civilight.raw
 ```
 
-### GitLab CI login screenshots
+### GitLab CI images
 
 The [GitLab pipeline](https://gitlab.nexryai.me/ekuOS/civilight/-/pipelines)
 discovers the directories immediately under `src/` and builds each one plus
@@ -174,11 +174,13 @@ The pipeline runs at most one image job at a time across this project. The
 10-core, 16 GB runner uses six compile jobs per build
 (`CIVILIGHT_BUILD_JOBS=6`). If the runner runs out of memory, lower the value
 in `ci/flavor_matrix.dart` to `4`, `2`, or `1`. Each image boots with
-UEFI and NVMe in QEMU. The individual job artifacts contain the verified
-login screenshot: GDM and SDDM on Wayland (`gui.png`), or tuigreet on tty2
-and the minimal console (`login.png`). The jobs also upload any QEMU serial
-log and last screen they collected. These checks do not sign in to a session,
-and the raw image and root password are not uploaded.
+UEFI and NVMe in QEMU. After the login screen passes verification, the
+image job publishes `civilight.raw` alongside its login screenshot and
+diagnostic logs. If verification fails, any diagnostic logs and last
+screen collected are still uploaded, but the image is not. The root
+password is randomly generated, and neither it nor its standalone hash
+file is uploaded. Build, QEMU verification, and artifact staging times
+appear in the job trace.
 
 GitLab jobs on the same Docker host share the `civilight-portage-v1-<project-id>`
 volume. It contains distfiles and locally compiled packages, not image

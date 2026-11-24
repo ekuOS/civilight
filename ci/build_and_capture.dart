@@ -4,6 +4,7 @@ import 'dart:io';
 import '../lib/commands.dart';
 import '../lib/gentoo.dart' show download;
 import '../lib/portage_cache.dart';
+import '../lib/workspace.dart' show publishImage;
 import 'capture_login.dart';
 
 const weeklyKey = '13EBBDBEDE7A12775DFDB1BABB572E0E2D182910';
@@ -33,6 +34,10 @@ Future<void> buildWithLog(
   final log = File('$artifacts/build.log');
   final sink = log.openWrite();
   final tail = <String>[];
+  final errors = <String>[];
+  final compilerError = RegExp(
+    r'\b(?:fatal )?error:|^FAILED:|\bError 139\b|\bKilled\b',
+  );
   final elapsed = Stopwatch()..start();
   var latestPackage = '';
   final heartbeat = Timer.periodic(const Duration(minutes: 1), (_) {
@@ -48,6 +53,10 @@ Future<void> buildWithLog(
         sink.writeln(line);
         if (tail.length == 40) tail.removeAt(0);
         tail.add(line);
+        if (compilerError.hasMatch(line)) {
+          if (errors.length == 20) errors.removeAt(0);
+          errors.add(line);
+        }
         if (line.startsWith('>>> Emerging ') ||
             line.startsWith('>>> Installing (')) {
           latestPackage = line;
@@ -56,6 +65,7 @@ Future<void> buildWithLog(
       },
     );
   } on BuildFailure {
+    if (errors.isNotEmpty) stderr.writeln(errors.join('\n'));
     stderr.writeln(tail.join('\n'));
     rethrow;
   } finally {
@@ -71,7 +81,7 @@ Future<void> inside(
   String work = '/work',
   String source = '/src',
   String artifacts = '/artifacts',
-  bool saveBuildLog = false,
+  File? imageArtifact,
   String? portageCache,
 }) async {
   final dart = Platform.resolvedExecutable;
@@ -88,7 +98,7 @@ Future<void> inside(
     'edk2-ovmf',
     'glibc-gconv-extra',
     'gnupg2',
-    if (saveBuildLog) 'gzip',
+    if (imageArtifact != null) 'gzip',
     'mkosi',
     'mtools',
     'openssl',
@@ -124,8 +134,7 @@ Future<void> inside(
     throw const BuildFailure('The pinned Gentoo release key was not found.');
   }
 
-  // The screenshot must not include any password. The random password is
-  // never printed, and the disk and hash are not uploaded.
+  // Never print the generated password or publish the separate hash file.
   final random = await capture('openssl', ['rand', '-base64', '32']);
   final password = '$work/root-password.hash';
   await run('install', ['-m', '0600', '/dev/null', password]);
@@ -154,18 +163,28 @@ Future<void> inside(
     '--output',
     image.path,
   ];
-  if (saveBuildLog) {
+  if (imageArtifact != null) {
     await buildWithLog(dart, buildArgs, artifacts);
   } else {
     await run(dart, buildArgs);
   }
   stdout.writeln('Starting QEMU login verification.');
-  await captureLogin(
-    image,
-    File('/usr/share/edk2/ovmf/OVMF.stateless.fd'),
-    Directory(artifacts),
-    loginScreen: loginScreen,
-  );
+  final boot = Stopwatch()..start();
+  try {
+    await captureLogin(
+      image,
+      File('/usr/share/edk2/ovmf/OVMF.stateless.fd'),
+      Directory(artifacts),
+      loginScreen: loginScreen,
+    );
+  } finally {
+    stdout.writeln('QEMU login verification elapsed: ${boot.elapsed}');
+  }
+  if (imageArtifact != null) {
+    final staging = Stopwatch()..start();
+    await publishImage(image, imageArtifact);
+    stdout.writeln('Image artifact staging elapsed: ${staging.elapsed}');
+  }
 }
 
 Future<void> inDocker(String? flavor) async {
@@ -259,7 +278,7 @@ Future<void> inGitLabContainer(String? flavor) async {
         work: work.path,
         source: repository.path,
         artifacts: artifacts.path,
-        saveBuildLog: true,
+        imageArtifact: File('${artifacts.path}/civilight.raw'),
         portageCache: portageCache.path,
       );
     } finally {

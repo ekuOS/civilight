@@ -6,3 +6,126 @@
 - `gitlab.nexryai.me` is protected by Cloudflare Access. Use `http://127.0.0.1:8081/api/v4/…` for GitLab API requests. The local proxy is a reverse proxy: replace the URL base instead of passing it to `curl --proxy`.
 - The GitLab runner has 10 CPU cores and 16 GB of RAM. Run at most one Gentoo image build at a time, with `MAKEOPTS=-j6` (`CIVILIGHT_BUILD_JOBS=6`). Lower compiler parallelism to `-j4`, `-j2`, or `-j1` if memory pressure appears. Do not run multiple Portage package builds in parallel on this runner.
 - After every push, monitor the CI runs for the pushed commit until they finish. Report the results, link to the runs and relevant artifacts, and investigate any failures.
+
+## Host setup
+
+- Use an x86-64 Linux host with Dart SDK 3, mkosi 26, and the systemd host tools
+  `systemd-repart`, `systemd-firstboot`, `bootctl`, and `ukify`.
+- Install GNU coreutils and tar, util-linux with `unshare --map-auto` and
+  `sfdisk`, `curl`, `gpgv`, `btrfs-progs`, `dosfstools`, and `mtools`. The
+  README password setup uses OpenSSL. FAT image creation requires `iconv`
+  support for CP850; on Fedora, install `glibc-gconv-extra` if it is missing.
+- Allow network access to Gentoo and the ekuOS glibc and kernel binhosts. No
+  local kernel or glibc checkout is needed. Unprivileged builds need subordinate
+  UID/GID allocations and working `newuidmap` and `newgidmap`; root also works.
+- Allow at least 12 GiB free in the workspace, plus room for the raw image if
+  writing to a separate volume. Larger package selections need more space.
+  Insufficient space and out-of-space tool failures are reported on stderr.
+- For local QEMU testing on Fedora, the GTK backend is in `qemu-ui-gtk` and
+  the 3D device is in `qemu-system-x86`. The launcher uses `virtio-vga-gl`
+  with `gtk,gl=on` and opens a separate serial console tab. Override OVMF with
+  `--firmware FILE` when needed.
+
+## Build internals
+
+- The builder verifies Gentoo's signed download index, selects the AMD64
+  LLVM/systemd stage3 with multilib, and verifies its detached signature before
+  extraction. To reuse an archive, pass `--stage3 /path/to/stage3.tar.xz` and
+  place its signature at `/path/to/stage3.tar.xz.asc`.
+- [packages.conf](packages.conf) and `--packages FILE` take one category/package
+  atom per line; blank lines and `#` comments are ignored. Include any firmware
+  needed by the target hardware. The build always installs systemd with its EFI
+  boot manager, Dracut, kmod, Btrfs tools, and AppArmor userspace and profiles.
+- Shared Portage settings live in [config/portage](config/portage). The LLVM
+  profile uses the stage3's Clang, LLD, LLVM, compiler-rt, and libc++ when building
+  additional packages from source.
+- Portage replaces the stage3 C library with `sys-libs/glibc-2.44-r4` from the
+  [ekuOS glibc binhost] for `23.0/llvm/systemd`, covering x86-64 and i386.
+  It verifies the GPKG signature with the bundled ekuOS key and does not fall
+  back to source or Gentoo's binary. If the stage3 has a newer glibc, choose
+  a compatible signed stage3 or update the package version and Portage settings
+  together. The package keeps Gentoo's repository identity and slot, so a normal
+  source upgrade after boot may replace it.
+- All images replace GNU coreutils before initramfs generation.
+  `sys-apps/coreutils::civilight` provides the standard `/usr/bin` links and
+  depends on `sys-apps/uutils-coreutils`; `sys-apps/coreutils::gentoo` is masked
+  for future updates as well. `sudo` and `visudo` come from sudo-rs; `su` and
+  the host's tools are unchanged.
+- The builder verifies the [ekuOS kernel binhost] overlay and installs the
+  signed AppArmor package `sys-kernel/linux-eku-aa::ekuos-kernel` without a
+  source fallback. The kernel must have Btrfs, NVMe, and the UEFI framebuffer
+  console built in; the build stops if only an incompatible kernel is available.
+- The builder generates the initramfs and unified kernel image for the installed
+  kernel and checks that the UEFI fallback loader (`EFI/BOOT/BOOTX64.EFI`) exists
+  and the unified kernel image selects the GPT root partition by PARTUUID.
+  Both binpkgs and binhost settings remain in the image.
+- The default minimum root partition size is 8 GiB (`--root-size-gib N`).
+  Local builds default to two parallel jobs (`--jobs N`). The workspace is
+  created in the output directory unless `--temp-dir DIR` is set.
+
+[ekuOS glibc binhost]: https://github.com/ekuOS/glibc/blob/main/packaging/gentoo/README.md
+[ekuOS kernel binhost]: https://github.com/ekuOS/kernel/blob/main/packaging/gentoo/README.md
+
+Builds normally remove their own workspaces, even on failure. For leftovers
+after interruption, run `dart run build.dart clean --dry-run` with the same
+account, then repeat without `--dry-run` once the candidates look right.
+Use `--temp-dir DIR` to select the workspace parent and `--output FILE.raw`
+to scan that output directory for temporary image copies. Published images
+are kept.
+
+After boot, use `uname -r`, `findmnt -no FSTYPE /`, and
+`cat /sys/kernel/security/lsm` to check the running kernel, root filesystem,
+and active security modules. Use `portageq match / sys-kernel/linux-eku-aa`
+and `portageq match / sys-libs/glibc` to check installed versions.
+
+## Desktop flavors
+
+`src/NAME/packages.conf` adds to the common package list, even when the latter
+is overridden with `--packages`. `src/NAME/overlay/` mirrors the guest
+filesystem. Portage settings in `overlay/etc/portage/` are applied before
+desktop package installation; the full overlay is applied afterwards, before
+initramfs generation. File modes and symlinks are preserved. Portage can use
+compatible signed Gentoo binaries or build desktop packages from source.
+
+GNOME uses GDM; Plasma uses SDDM with a KWin greeter. Both use Wayland. Sway
+uses greetd with tuigreet. Its `overlay/etc/greetd/config.toml` selects tty2,
+and `overlay/etc/systemd/system/greetd.service.d/tty2.conf` replaces the
+packaged tty1 conflict with tty2 conflicts. The kernel and systemd console
+stay on tty1 so they do not overwrite the greeter.
+
+When adding a flavor, also add its login-screen check to
+[ci/capture_login.dart](ci/capture_login.dart).
+
+## CI and runner maintenance
+
+The [GitLab pipeline](https://gitlab.nexryai.me/ekuOS/civilight/-/pipelines)
+builds the minimal image and discovers flavors from directories immediately
+under `src/`. The `ubuntu` runner needs a trusted x86-64 Linux shell executor
+with Docker access: its disposable Fedora container runs with
+`docker run --privileged`. Dart uses a temporary SDK volume; the host does not
+need Dart or build packages installed. Allow at least 18 GiB free in Docker
+storage and up to 12 hours per image job. Adjust the runner's compile job
+count in [ci/flavor_matrix.dart](ci/flavor_matrix.dart) if memory is tight.
+
+Each image boots in QEMU with UEFI and NVMe. A successful login-screen check
+publishes `civilight.raw`, the screenshot, and diagnostic logs. Failed checks
+upload available logs and the last screenshot, but not the image. The random
+root password and its standalone hash file are not uploaded. Job traces
+include separate build, verification, and artifact staging times.
+
+Jobs on the same Docker host share `civilight-portage-v1-<project-id>` for
+distfiles and locally compiled packages, not workspaces or credentials.
+Portage writes completed binpkgs directly to the cache and reuses only those
+with compatible USE flags and dependencies. Between jobs, the cache retains
+the newest complete version per package, repository, and primary SLOT,
+including same-version variants, and lets Portage reindex after pruning.
+It also trims the oldest entries above 64 GiB for binpkgs or 128 GiB for
+distfiles; these are between-job budgets, not filesystem quotas.
+
+Keep the cache volume on a trusted runner. To reset it, remove it only when
+no image jobs are running; the next job recreates it. Bump the cache version
+in `ci/flavor_matrix.dart` when changing the build profile, toolchain ABI,
+or build flags in ways Portage cannot detect.
+
+The [GitHub Actions configuration](.github/workflows/image.yml) is also in
+the repository.

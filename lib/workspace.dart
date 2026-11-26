@@ -86,7 +86,11 @@ Future<void> publishImage(File image, File output) async {
   final link = await Process.run('ln', args, environment: {'LC_ALL': 'C'});
   if (link.exitCode == 0) return;
   final error = (link.stderr as String).trim();
-  if (!error.contains('Invalid cross-device link')) throw BuildFailure(error);
+  // GNU ln reports strerror(EXDEV), which differs between glibc and musl.
+  if (!RegExp(r': (?:Invalid cross-device link|Cross-device link)$')
+      .hasMatch(error)) {
+    throw BuildFailure(error);
+  }
 
   // Keep the copy sparse, then publish it with an atomic no-clobber link.
   await withWorkspace(output.parent, (staging) async {

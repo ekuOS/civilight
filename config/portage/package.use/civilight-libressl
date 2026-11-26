@@ -1,2 +1,5 @@
 # Build the command's private libcurl with LibreSSL as the sole TLS backend.
 net-misc/curl::civilight ssl openssl curl_ssl_openssl -curl_ssl_gnutls -curl_ssl_mbedtls -curl_ssl_rustls
+net-misc/openssh::civilight ssl
+net-misc/wget::civilight ssl -gnutls
+net-libs/libssh2::civilight -mbedtls -gcrypt

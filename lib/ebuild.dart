@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'commands.dart';
-import 'curl_ebuild.dart';
+import 'libressl_ebuild.dart';
 
 String renderEbuild(Object? data) {
   const metadata = {
@@ -154,12 +154,18 @@ Future<void> materializeEbuilds(Directory repository, Directory gentoo) async {
     }
     sources.add(entry);
   }
+  final libressl = File('${repository.path}/metadata/libressl.json');
   for (final source in sources) {
     final String ebuild;
     try {
       final data = jsonDecode(await source.readAsString());
       ebuild = data is Map<String, dynamic> && data.containsKey('upstream')
-          ? await renderCurlEbuild(source, gentoo, data)
+          ? await renderLibreSslEbuild(
+              source,
+              gentoo,
+              data,
+              jsonDecode(await libressl.readAsString()),
+            )
           : renderEbuild(data);
     } on FormatException catch (error) {
       throw BuildFailure(

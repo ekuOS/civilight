@@ -254,14 +254,35 @@ auto-sync = no
       Directory(at('/var/db/repos/gentoo')),
     );
     await copyPortageConfig('repos.conf/civilight.conf');
-    await copyPortageConfig('package.use/civilight-curl');
+    await copyPortageConfig('package.use/civilight-libressl');
+    final libssh2 = await capture('chroot', [
+      root.path,
+      '/usr/bin/portageq',
+      'best_version',
+      '/',
+      'net-libs/libssh2',
+    ]);
     await inside([
       ...cacheEnvironment,
       'emerge',
       '--getbinpkg=n',
       ...localBinpkgs,
+      '--exclude=$glibcName $kernelName',
       'net-misc/curl::civilight',
+      'net-misc/openssh::civilight',
+      'net-misc/wget::civilight',
     ]);
+    if (libssh2.isNotEmpty) {
+      await inside([
+        ...cacheEnvironment,
+        'emerge',
+        '--oneshot',
+        '--getbinpkg=n',
+        ...localBinpkgs,
+        '--exclude=$glibcName $kernelName',
+        'net-libs/libssh2::civilight',
+      ]);
+    }
     if (!(await capture('chroot', [
       root.path,
       '/usr/bin/curl',

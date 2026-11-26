@@ -217,7 +217,7 @@ auto-sync = no
     await inside(['/usr/bin/visudo', '--check']);
   }
 
-  Future<void> replaceGnuCoreutils() async {
+  Future<void> installCivilightPackages() async {
     await run('cp', [
       '-a',
       '${portageConfig.parent.path}/repos/civilight',
@@ -226,6 +226,8 @@ auto-sync = no
     await materializeEbuilds(Directory(at('/var/db/repos/civilight')));
     await copyPortageConfig('repos.conf/civilight.conf');
     await copyPortageConfig('package.mask/civilight-coreutils');
+    await copyPortageConfig('package.env/civilight-release');
+    await copyPortageConfig('env/civilight-release.conf');
     await inside([
       'emerge',
       '--oneshot',
@@ -233,6 +235,22 @@ auto-sync = no
       '--usepkg=n',
       'sys-apps/coreutils::civilight',
     ]);
+    await inside([
+      'emerge',
+      '--getbinpkg=n',
+      '--usepkg=n',
+      'sys-apps/civilight-release::civilight',
+    ]);
+    if (await FileSystemEntity.type(
+              at('/etc/os-release'),
+              followLinks: false,
+            ) !=
+            FileSystemEntityType.file ||
+        !(await File(
+          at('/etc/os-release'),
+        ).readAsLines()).contains('PRETTY_NAME="ekuOS Civilight"')) {
+      throw const BuildFailure('Civilight did not replace /etc/os-release.');
+    }
     final gnu = await capture('chroot', [
       root.path,
       '/usr/bin/portageq',
@@ -530,7 +548,7 @@ EXTRAVERSION =
         ]);
       }
       await Directory(at(kernelConfig)).delete(recursive: true);
-      await replaceGnuCoreutils();
+      await installCivilightPackages();
       await inside(['chpasswd', '--encrypted'], input: 'root:$passwordHash\n');
       final buildState = Directory(at('/var/tmp/portage'));
       if (await buildState.exists()) await buildState.delete(recursive: true);
@@ -590,18 +608,6 @@ After=systemd-growfs-root.service
     await run('chmod', ['0700', at('/efi')]);
     await write('/efi/loader/loader.conf', 'default civilight-$release.efi\n');
     await write('/etc/machine-id', '');
-    final osRelease = File(at('/usr/lib/os-release'));
-    final releaseLines = (await osRelease.readAsLines()).where(
-      (line) => !line.startsWith('NAME=') && !line.startsWith('PRETTY_NAME='),
-    );
-    await osRelease.writeAsString(
-      [
-        'NAME="ekuOS-civilight"',
-        'PRETTY_NAME="ekuOS-civilight"',
-        ...releaseLines,
-        '',
-      ].join('\n'),
-    );
     if (overlay != null) await applyOverlay(overlay, root);
     await withMounts(() async {
       await inside([

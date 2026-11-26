@@ -36,6 +36,27 @@ String renderEbuild(Object? data) {
 
   String quote(String value) => "'${value.replaceAll("'", "'\\''")}'";
 
+  final output = StringBuffer('EAPI=8\n');
+  for (final entry in metadata.entries) {
+    final key = entry.key;
+    if (const {'use', 'requiredUse', 'dependencies'}.contains(key) &&
+        !data.containsKey(key)) {
+      continue;
+    }
+    final value = switch (key) {
+      'description' ||
+      'homepage' ||
+      'license' ||
+      'slot' => field(data[key], key),
+      _ => fields(data[key], key).join(' '),
+    };
+    output.writeln('${entry.value}=${quote(value)}');
+  }
+  if (data.containsKey('dependencies')) {
+    output.writeln(r'DEPEND="${RDEPEND}"');
+  }
+  output.writeln(r'S="${WORKDIR}"');
+
   final install = data['install'];
   const installKeys = {
     'directory',
@@ -43,10 +64,11 @@ String renderEbuild(Object? data) {
     'appletPrefix',
     'applets',
     'aliases',
+    'file',
   };
   if (install is! Map<String, dynamic> ||
       install.keys.any((key) => !installKeys.contains(key))) {
-    throw const FormatException('Expected structured symlink install options.');
+    throw const FormatException('Expected structured install options.');
   }
   String filename(Object? value, String key) {
     final name = field(value, key);
@@ -67,6 +89,21 @@ String renderEbuild(Object? data) {
           )) {
     throw const FormatException('Expected an absolute install directory.');
   }
+  if (install.containsKey('file')) {
+    if (install.length != 2) {
+      throw const FormatException(
+        'A file install only takes file and directory.',
+      );
+    }
+    final name = filename(install['file'], 'install.file');
+    output
+      ..writeln()
+      ..writeln('src_install() {')
+      ..writeln('\tinsinto ${quote(directory)}')
+      ..writeln('\tdoins "\${FILESDIR}/$name"')
+      ..writeln('}');
+    return output.toString();
+  }
   final target = filename(install['target'], 'install.target');
   final prefix = filename(install['appletPrefix'], 'install.appletPrefix');
   List<String> names(String key) => [
@@ -75,22 +112,7 @@ String renderEbuild(Object? data) {
   ];
   final applets = names('applets');
   final aliases = names('aliases');
-  final output = StringBuffer('EAPI=8\n');
-  for (final entry in metadata.entries) {
-    final key = entry.key;
-    final value = switch (key) {
-      'description' ||
-      'homepage' ||
-      'license' ||
-      'slot' => field(data[key], key),
-      _ => fields(data[key], key).join(' '),
-    };
-    output.writeln('${entry.value}=${quote(value)}');
-  }
   output.writeln(r'''
-DEPEND="${RDEPEND}"
-S="${WORKDIR}"
-
 src_install() {
 	local applet
 	local applets=(''');

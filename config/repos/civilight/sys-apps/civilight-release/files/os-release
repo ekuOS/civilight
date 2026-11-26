@@ -1,0 +1,6 @@
+NAME="ekuOS Civilight"
+PRETTY_NAME="ekuOS Civilight"
+ID=civilight
+ID_LIKE=gentoo
+HOME_URL="https://gitlab.nexryai.me/ekuOS/civilight"
+BUG_REPORT_URL="https://gitlab.nexryai.me/ekuOS/civilight/-/issues"

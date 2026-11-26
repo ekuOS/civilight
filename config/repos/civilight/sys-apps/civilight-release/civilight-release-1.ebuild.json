@@ -1,0 +1,8 @@
+{
+  "description": "OS identification for ekuOS Civilight",
+  "homepage": "https://gitlab.nexryai.me/ekuOS/civilight",
+  "license": "MIT",
+  "slot": "0",
+  "keywords": ["amd64"],
+  "install": {"directory": "/etc", "file": "os-release"}
+}

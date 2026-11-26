@@ -56,8 +56,9 @@
   source fallback. The kernel must have Btrfs, NVMe, and the UEFI framebuffer
   console built in; the build stops if only an incompatible kernel is available.
 - The builder generates the initramfs and unified kernel image for the installed
-  kernel and checks that the UEFI fallback loader (`EFI/BOOT/BOOTX64.EFI`) exists
-  and the unified kernel image selects the GPT root partition by PARTUUID.
+  kernel and checks that both EFI loader paths (`EFI/BOOT/BOOTX64.EFI` and
+  `EFI/systemd/systemd-bootx64.efi`) contain the installed systemd-boot binary
+  and that the unified kernel image selects the GPT root partition by PARTUUID.
   Both binpkgs and binhost settings remain in the image.
 - The default minimum root partition size is 8 GiB (`--root-size-gib N`).
   Local builds default to two parallel jobs (`--jobs N`). The workspace is

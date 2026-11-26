@@ -3,6 +3,7 @@ import 'dart:io';
 import 'commands.dart';
 import 'ebuild.dart';
 import 'flavor.dart' show applyOverlay;
+import 'image.dart' show systemdBootBinary;
 
 const autobuilds = 'https://distfiles.gentoo.org/releases/amd64/autobuilds';
 const stageFlavor = 'stage3-amd64-llvm-systemd';
@@ -596,8 +597,7 @@ EXTRAVERSION =
           if (await cache.exists()) await cache.delete(recursive: true);
         }
       }
-      if (!await File(at('/usr/lib/systemd/boot/efi/systemd-bootx64.efi'))
-              .exists() ||
+      if (!await File(at(systemdBootBinary)).exists() ||
           !await File(at('/usr/lib/systemd/systemd')).exists()) {
         throw const BuildFailure(
           'Gentoo systemd or its x86-64 EFI boot manager is missing.',

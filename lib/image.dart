@@ -5,6 +5,7 @@ import 'commands.dart';
 
 const espType = 'c12a7328-f81f-11d2-ba4b-00a0c93ec93b';
 const rootType = '4f68bce3-e8cd-4db1-96e7-fbcaf984b709'; // x86-64 root
+const systemdBootBinary = '/usr/lib/systemd/boot/efi/systemd-bootx64.efi';
 
 Future<void> verifyBootImage(File image, String release, Directory work) async {
   final report = jsonDecode(await capture('sfdisk', ['--json', image.path]));
@@ -38,10 +39,20 @@ Future<void> verifyBootImage(File image, String release, Directory work) async {
   }
   final offset = (esp.single['start'] as int) * sectorSize;
   final fat = '${image.path}@@$offset';
-  final loader = '${work.path}/verify-bootx64.efi';
-  await run('mcopy', ['-i', fat, '::/EFI/BOOT/BOOTX64.EFI', loader]);
-  if (await File(loader).length() == 0) {
-    throw const BuildFailure('The UEFI fallback loader is empty.');
+  final systemdBoot = await File('${work.path}/root$systemdBootBinary')
+      .readAsBytes();
+  for (final path in [
+    'EFI/BOOT/BOOTX64.EFI',
+    'EFI/systemd/systemd-bootx64.efi',
+  ]) {
+    final loader = '${work.path}/verify-${path.split('/').last}';
+    await run('mcopy', ['-i', fat, '::/$path', loader]);
+    final bytes = await File(loader).readAsBytes();
+    if (systemdBoot.isEmpty ||
+        bytes.length != systemdBoot.length ||
+        !bytes.indexed.every((entry) => entry.$2 == systemdBoot[entry.$1])) {
+      throw BuildFailure('$path does not match the installed systemd-boot.');
+    }
   }
   final uki = '${work.path}/verify-uki.efi';
   await run('mcopy', ['-i', fat, '::/EFI/Linux/civilight-$release.efi', uki]);

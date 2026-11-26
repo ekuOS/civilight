@@ -114,9 +114,10 @@ count in [ci/flavor_matrix.dart](ci/flavor_matrix.dart) if memory is tight.
 
 Each image boots in QEMU with UEFI and NVMe. A successful login-screen check
 publishes `civilight.raw`, the screenshot, and diagnostic logs. Failed checks
-upload available logs and the last screenshot, but not the image. The random
-root password and its standalone hash file are not uploaded. Job traces
-include separate build, verification, and artifact staging times.
+upload available logs and the last screenshot, but not the image. GitLab
+images use `root` as the initial root password; the standalone password hash
+file is not uploaded. Job traces include separate build, verification, and
+artifact staging times.
 
 Jobs on the same Docker host share `civilight-portage-v1-<project-id>` for
 distfiles and locally compiled packages, not workspaces or credentials.

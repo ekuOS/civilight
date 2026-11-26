@@ -135,14 +135,17 @@ Future<void> inside(
     throw const BuildFailure('The pinned Gentoo release key was not found.');
   }
 
-  // Never print the generated password or publish the separate hash file.
-  final random = await capture('openssl', ['rand', '-base64', '32']);
+  // Downloadable GitLab images have a known initial login; other smoke tests
+  // use a disposable password. Never publish the separate hash file.
+  final initialPassword = imageArtifact != null
+      ? 'root'
+      : await capture('openssl', ['rand', '-base64', '32']);
   final password = '$work/root-password.hash';
   await run('install', ['-m', '0600', '/dev/null', password]);
   final hash = await Process.start('openssl', ['passwd', '-6', '-stdin']);
   final result = hash.stdout.pipe(File(password).openWrite());
   final errors = hash.stderr.transform(systemEncoding.decoder).join();
-  hash.stdin.writeln(random);
+  hash.stdin.writeln(initialPassword);
   await hash.stdin.close();
   final status = await hash.exitCode;
   await result;

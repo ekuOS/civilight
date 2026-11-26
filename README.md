@@ -52,4 +52,7 @@ Boot in UEFI mode with Secure Boot disabled. Sign in as `root` with the
 password you set during the build. The root filesystem grows on larger
 drives, and Ethernet uses DHCP by default.
 
+For images downloaded from GitLab CI, sign in as `root` with the initial
+password `root`. Change it with `passwd` after the first login.
+
 See [AGENTS.md](AGENTS.md) for build internals, flavor development, and CI.

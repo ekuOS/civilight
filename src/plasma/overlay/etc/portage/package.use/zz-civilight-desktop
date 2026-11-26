@@ -1,6 +1,9 @@
 */* X wayland opengl gui dbus widgets declarative qml network jpeg png svg alsa policykit
 app-text/xmlto text
-dev-qt/qtbase libproxy icu cups
+dev-qt/qtbase libproxy icu cups vulkan
+dev-qt/qtdeclarative vulkan
+dev-qt/qtmultimedia vulkan
+dev-qt/qtquick3d vulkan
 dev-qt/qt5compat icu
 x11-base/xwayland libei
 sys-libs/zlib minizip

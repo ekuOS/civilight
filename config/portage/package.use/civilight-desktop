@@ -1,0 +1,3 @@
+sys-apps/systemd homed cryptsetup pam openssl
+sys-auth/pambase homed systemd -pam_krb5
+sys-apps/flatpak policykit seccomp systemd

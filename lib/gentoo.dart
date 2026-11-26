@@ -479,6 +479,15 @@ auto-sync = no
       ]) {
         await copyPortageConfig(path);
       }
+      if (overlay != null) {
+        for (final path in [
+          'package.use/civilight-desktop',
+          'package.env/civilight-desktop',
+          'env/civilight-pambase.conf',
+        ]) {
+          await copyPortageConfig(path);
+        }
+      }
       await inside(['emerge-webrsync', '--quiet']);
       await installGlibc();
       await configureKernelBinhost();
@@ -527,7 +536,7 @@ EXTRAVERSION =
           at: '/etc/portage',
         );
       }
-      if (packages.isNotEmpty) {
+      if (packages.isNotEmpty || overlay != null) {
         await installGuruPackages(packages);
         await inside([
           targetKernel,
@@ -542,8 +551,14 @@ EXTRAVERSION =
             '--binpkg-respect-use=y',
             if (cache != null) '--binpkg-changed-deps=y',
             '--autounmask=n',
+            '--newuse',
           ],
           '--exclude=$glibcName $kernelName',
+          if (overlay != null) ...[
+            'net-wireless/bluez',
+            'sys-apps/flatpak',
+            'sys-auth/pambase',
+          ],
           ...packages,
         ]);
       }
@@ -554,6 +569,24 @@ EXTRAVERSION =
       if (await buildState.exists()) await buildState.delete(recursive: true);
       // Desktop distfiles and cached binpkgs are build inputs, not image content.
       if (overlay != null) {
+        await inside([
+          'portageq',
+          'has_version',
+          '/',
+          'sys-apps/systemd[homed,pam]',
+        ]);
+        await inside([
+          'portageq',
+          'has_version',
+          '/',
+          'sys-auth/pambase[homed,systemd]',
+        ]);
+        await inside([
+          'grep',
+          '-q',
+          'pam_systemd_home[.]so',
+          '/etc/pam.d/system-auth',
+        ]);
         for (final path in [
           '/var/cache/distfiles',
           '/var/cache/binhost',
@@ -582,11 +615,14 @@ Name=en* eth*
 [Network]
 DHCP=yes
 ''');
-    await write('/etc/systemd/system-preset/00-civilight.preset', '''
+    await write(
+      '/etc/systemd/system-preset/00-civilight.preset',
+      '''
 enable apparmor.service
 enable systemd-networkd.service
 enable systemd-resolved.service
-''');
+${overlay != null ? 'enable bluetooth.service\nenable systemd-homed.service\n' : ''}''',
+    );
     await write('/etc/fstab', '''
 PARTLABEL=civilight-esp /efi vfat umask=0077,nofail,x-systemd.automount 0 2
 ''');

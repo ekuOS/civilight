@@ -33,6 +33,14 @@ The Plasma image includes Dolphin, Konsole, Kate, Gwenview, Haruna, Elisa,
 Okular, Plasma System Monitor, Ark, KCalc, and Spectacle. Its SDDM greeter
 uses the Breeze theme. Neither image adds a graphical web browser.
 
+All desktop flavors include BlueZ, Flatpak, and systemd-homed with Gentoo
+PAM integration. Plasma also includes System Settings, Info Center,
+Bluedevil, and settings modules for Flatpak permissions, GTK appearance,
+power management, and SDDM.
+
+All images identify themselves as **ekuOS Civilight** in `/etc/os-release`,
+which is installed by `sys-apps/civilight-release`.
+
 ## Boot the image
 
 To try it without changing the image, install QEMU with KVM, GTK, OpenGL,

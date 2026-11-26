@@ -2,3 +2,4 @@
 media-libs/freetype harfbuzz
 media-libs/mesa llvm video_cards_virgl
 dev-libs/glib introspection
+media-libs/libcanberra alsa

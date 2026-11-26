@@ -103,10 +103,9 @@ When adding a flavor, also add its login-screen check to
 The [GitLab pipeline](https://gitlab.nexryai.me/ekuOS/civilight/-/pipelines)
 builds the minimal image and discovers flavors from directories immediately
 under `src/`. The `ubuntu` runner needs a trusted x86-64 Linux shell executor
-with Docker access: its disposable Alpine Edge container runs with
+with Docker access: its disposable Ubuntu 26.04 LTS container runs with
 `docker run --privileged`. GitLab Container Registry stores the builder with
-Dart and the host tools preinstalled. A Debian build stage supplies the
-systemd host tools that Alpine does not package. `discover` generates
+Dart and the host tools preinstalled. `discover` generates
 `builder.Dockerfile` for `prepare-builder`, which uses the SHA-256 of
 `ci/builder_image.dart` as the registry tag suffix. It pulls an existing
 image, or builds and pushes it on a cache miss; flavor jobs only pull it.

@@ -146,7 +146,7 @@ Future<void> inside(
   try {
     await captureLogin(
       image,
-      File('/usr/share/OVMF/OVMF.fd'),
+      File('/usr/share/ovmf/OVMF.fd'),
       Directory(artifacts),
       loginScreen: loginScreen,
     );
@@ -237,7 +237,7 @@ Future<void> inGitLabContainer(String? flavor) async {
   } on BuildFailure catch (error) {
     throw BuildFailure(
       'The ubuntu Docker runner must allow mount and PID namespaces '
-      '(run the Alpine build container in privileged mode). $error',
+      '(run the Ubuntu build container in privileged mode). $error',
     );
   }
   final owner = Platform.environment['CIVILIGHT_ARTIFACT_OWNER'];

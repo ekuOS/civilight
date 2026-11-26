@@ -102,8 +102,13 @@ The [GitLab pipeline](https://gitlab.nexryai.me/ekuOS/civilight/-/pipelines)
 builds the minimal image and discovers flavors from directories immediately
 under `src/`. The `ubuntu` runner needs a trusted x86-64 Linux shell executor
 with Docker access: its disposable Fedora container runs with
-`docker run --privileged`. Dart uses a temporary SDK volume; the host does not
-need Dart or build packages installed. Allow at least 18 GiB free in Docker
+`docker run --privileged`. GitLab Container Registry stores the Fedora 45
+builder with Dart and the host tools preinstalled. The `prepare-builder`
+job uses the SHA-256 of `ci/Dockerfile` as the tag suffix. It pulls an
+existing image, or builds and pushes it on a cache miss; flavor jobs only
+pull it. To refresh the base image or package set, update `ci/Dockerfile`
+or remove the corresponding registry tag. The runner host does not need
+Dart or build packages installed. Allow at least 18 GiB free in Docker
 storage and up to 12 hours per image job. Adjust the runner's compile job
 count in [ci/flavor_matrix.dart](ci/flavor_matrix.dart) if memory is tight.
 

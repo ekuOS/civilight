@@ -34,28 +34,33 @@ Future<void> main(List<String> args) async {
         'image-${flavor['name']}': {
           'resource_group': 'civilight-image-build',
           'timeout': '12 hours',
-          'variables': {'CIVILIGHT_BUILD_JOBS': '6'},
+          'variables': {
+            'CIVILIGHT_BUILD_JOBS': '6',
+            'DOCKER_CONFIG': '\$CI_PROJECT_DIR/.docker-\$CI_JOB_ID',
+          },
           'before_script': [
             'mkdir -p out/ci',
-            'docker run --rm --name "civilight-sdk-\$CI_JOB_ID" '
-                '--mount "type=volume,src=civilight-sdk-\$CI_JOB_ID,dst=/sdk" '
-                'dart:3.14.1 cp -a /usr/lib/dart /sdk/',
+            'printf \'%s\' "\$CI_REGISTRY_PASSWORD" | docker login '
+                '--username "\$CI_REGISTRY_USER" --password-stdin "\$CI_REGISTRY"',
+            'builder="\$CI_REGISTRY_IMAGE/builder:fedora45-'
+                '\$(sha256sum ci/Dockerfile | cut -d \' \' -f 1)"',
+            'docker pull "\$builder"',
           ],
           'script': [
             'docker run --rm --name "civilight-build-\$CI_JOB_ID" --privileged '
                 '--network=host --env CIVILIGHT_BUILD_JOBS '
                 '--env "CIVILIGHT_ARTIFACT_OWNER=\$(id -u):\$(id -g)" '
-                '--mount "type=volume,src=civilight-sdk-\$CI_JOB_ID,dst=/sdk,readonly" '
                 '--mount "type=volume,src=civilight-portage-v1-\$CI_PROJECT_ID,dst=/portage-cache" '
                 '--mount "type=bind,src=\$CI_PROJECT_DIR,dst=/src,readonly" '
                 '--mount "type=bind,src=\$CI_PROJECT_DIR/out/ci,dst=/artifacts" '
-                'fedora:44 /sdk/dart/bin/dart /src/ci/build_and_capture.dart --gitlab'
+                '"\$builder" /opt/dart/bin/dart /src/ci/build_and_capture.dart --gitlab'
                 '${flavor['src']!.isEmpty ? '' : ' --src ${flavor['src']}'}',
           ],
           'after_script': [
-            'docker rm -f "civilight-sdk-\$CI_JOB_ID" "civilight-build-\$CI_JOB_ID" '
+            'docker rm -f "civilight-build-\$CI_JOB_ID" '
                 '>/dev/null 2>&1 || true',
-            'docker volume rm "civilight-sdk-\$CI_JOB_ID"',
+            'rm -f -- "\$DOCKER_CONFIG/config.json"',
+            'rmdir --ignore-fail-on-non-empty "\$DOCKER_CONFIG" 2>/dev/null || true',
           ],
           'artifacts': {
             'name': 'civilight-${flavor['name']}',

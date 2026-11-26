@@ -4,6 +4,7 @@ workflow:
 
 stages:
   - discover
+  - prepare
   - verify
 
 discover:
@@ -24,6 +25,24 @@ discover:
     paths:
       - image-pipeline.yml
     expire_in: 1 day
+
+prepare-builder:
+  stage: prepare
+  tags: [ubuntu]
+  resource_group: civilight-image-build
+  variables:
+    DOCKER_CONFIG: "$CI_PROJECT_DIR/.docker-$CI_JOB_ID"
+  script:
+    - test -n "$CI_REGISTRY_IMAGE"
+    - printf '%s' "$CI_REGISTRY_PASSWORD" | docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - builder="$CI_REGISTRY_IMAGE/builder:fedora45-$(sha256sum ci/Dockerfile | cut -d ' ' -f 1)"
+    - >-
+      docker pull "$builder" ||
+      (docker build --pull --file ci/Dockerfile --tag "$builder" ci
+      && docker push "$builder")
+  after_script:
+    - rm -f -- "$DOCKER_CONFIG/config.json"
+    - rmdir --ignore-fail-on-non-empty "$DOCKER_CONFIG" 2>/dev/null || true
 
 verify-images:
   stage: verify

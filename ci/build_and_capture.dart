@@ -88,37 +88,38 @@ Future<void> inside(
   final loginScreen = loginScreenFor(flavor);
   final jobs = buildJobs();
   stdout.writeln('Building with $jobs compile job(s).');
-  await run('dnf', [
-    '-y',
-    'install',
-    'binutils',
-    'btrfs-progs',
-    'curl',
-    'dosfstools',
-    'edk2-ovmf',
-    'glibc-gconv-extra',
-    'gnupg2',
-    if (imageArtifact != null) 'gzip',
-    'mkosi',
-    'mtools',
-    'openssl',
-    if (loginScreen == LoginScreen.gdm || loginScreen == LoginScreen.sddm) ...[
-      'qemu-system-x86',
-      'mesa-dri-drivers',
-      'mesa-libEGL',
-      'libglvnd-egl',
-      'virglrenderer',
-    ] else
-      'qemu-system-x86-core',
-    'systemd',
-    'systemd-udev',
-    'systemd-ukify',
-    'tar',
-    'tesseract',
-    'tesseract-langpack-eng',
-    'util-linux',
-    'xz',
-  ]);
+  if (imageArtifact == null)
+    await run('dnf', [
+      '-y',
+      'install',
+      'binutils',
+      'btrfs-progs',
+      'curl',
+      'dosfstools',
+      'edk2-ovmf',
+      'glibc-gconv-extra',
+      'gnupg2',
+      'mkosi',
+      'mtools',
+      'openssl',
+      if (loginScreen == LoginScreen.gdm ||
+          loginScreen == LoginScreen.sddm) ...[
+        'qemu-system-x86',
+        'mesa-dri-drivers',
+        'mesa-libEGL',
+        'libglvnd-egl',
+        'virglrenderer',
+      ] else
+        'qemu-system-x86-core',
+      'systemd',
+      'systemd-udev',
+      'systemd-ukify',
+      'tar',
+      'tesseract',
+      'tesseract-langpack-eng',
+      'util-linux',
+      'xz',
+    ]);
   final gnupg = await Directory('$work/gnupg').create();
   await run('chmod', ['0700', gnupg.path]);
   final gpg = ['--batch', '--homedir', gnupg.path];
@@ -237,7 +238,7 @@ Future<void> inDocker(String? flavor) async {
       'type=bind,src=${artifacts.path},dst=/artifacts',
       '--workdir',
       '/work',
-      'docker.io/library/fedora:44',
+      'docker.io/library/fedora:45',
       '/dart/bin/dart',
       '/src/ci/build_and_capture.dart',
       '--inside',

@@ -38,7 +38,7 @@ prepare-builder:
     - builder="$CI_REGISTRY_IMAGE/builder:fedora45-$(sha256sum ci/Dockerfile | cut -d ' ' -f 1)"
     - >-
       docker pull "$builder" ||
-      (docker build --pull --file ci/Dockerfile --tag "$builder" ci
+      (docker build --pull --network=host --file ci/Dockerfile --tag "$builder" ci
       && docker push "$builder")
   after_script:
     - rm -f -- "$DOCKER_CONFIG/config.json"

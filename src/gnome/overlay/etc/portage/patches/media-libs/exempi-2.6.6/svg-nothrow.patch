@@ -1,0 +1,8 @@
+Include the header declaring std::nothrow explicitly for libc++.
+
+--- a/XMPFiles/source/FileHandlers/SVG_Handler.cpp
++++ b/XMPFiles/source/FileHandlers/SVG_Handler.cpp
+@@ -23,2 +23,3 @@
+ #include "source/XMPFiles_IO.hpp"
++#include <new>
+ #include "source/XIO.hpp"

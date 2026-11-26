@@ -1,0 +1,8 @@
+Include the full std::string definition for the SVEvent member.
+
+--- a/src/viewer/scrollview.h
++++ b/src/viewer/scrollview.h
+@@ -39,2 +39,3 @@
+ #include <memory>
++#include <string>
+ #include <mutex>

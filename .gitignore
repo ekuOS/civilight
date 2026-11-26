@@ -3,3 +3,4 @@
 /gentoo-release.gpg
 /root-password.hash
 *.ebuild
+/builder.Dockerfile

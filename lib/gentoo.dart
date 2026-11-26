@@ -35,7 +35,32 @@ Future<File> stageArchive(Directory work, String keyring, String? local) async {
     final index = '${work.path}/latest.txt';
     final verified = '${work.path}/latest.verified';
     await download('$autobuilds/latest-$stageFlavor.txt', index);
-    await run('gpgv', ['--keyring', keyring, '--output', verified, index]);
+    final gnupg = await Directory('${work.path}/stage3-gnupg').create();
+    await run('chmod', ['0700', gnupg.path]);
+    final verification = await capture('gpg', [
+      '--batch',
+      '--no-options',
+      '--homedir',
+      gnupg.path,
+      '--no-default-keyring',
+      '--keyring',
+      keyring,
+      '--trust-model',
+      'always',
+      '--status-fd',
+      '1',
+      '--output',
+      verified,
+      '--decrypt',
+      index,
+    ]);
+    if (!verification
+        .split('\n')
+        .any((line) => line.startsWith('[GNUPG:] VALIDSIG '))) {
+      throw const BuildFailure(
+        'The Gentoo download index has no valid signature.',
+      );
+    }
     final path = RegExp(
       '^([0-9]{8}T[0-9]{6}Z/$stageFlavor-[0-9]{8}T[0-9]{6}Z[.]tar[.]xz) [0-9]+\$',
       multiLine: true,

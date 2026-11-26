@@ -5,6 +5,7 @@ import '../lib/commands.dart';
 import '../lib/gentoo.dart' show download;
 import '../lib/portage_cache.dart';
 import '../lib/workspace.dart' show publishImage;
+import 'builder_image.dart' show builderDockerfile;
 import 'capture_login.dart';
 
 const weeklyKey = '13EBBDBEDE7A12775DFDB1BABB572E0E2D182910';
@@ -88,38 +89,6 @@ Future<void> inside(
   final loginScreen = loginScreenFor(flavor);
   final jobs = buildJobs();
   stdout.writeln('Building with $jobs compile job(s).');
-  if (imageArtifact == null)
-    await run('dnf', [
-      '-y',
-      'install',
-      'binutils',
-      'btrfs-progs',
-      'curl',
-      'dosfstools',
-      'edk2-ovmf',
-      'glibc-gconv-extra',
-      'gnupg2',
-      'mkosi',
-      'mtools',
-      'openssl',
-      if (loginScreen == LoginScreen.gdm ||
-          loginScreen == LoginScreen.sddm) ...[
-        'qemu-system-x86',
-        'mesa-dri-drivers',
-        'mesa-libEGL',
-        'libglvnd-egl',
-        'virglrenderer',
-      ] else
-        'qemu-system-x86-core',
-      'systemd',
-      'systemd-udev',
-      'systemd-ukify',
-      'tar',
-      'tesseract',
-      'tesseract-langpack-eng',
-      'util-linux',
-      'xz',
-    ]);
   final gnupg = await Directory('$work/gnupg').create();
   await run('chmod', ['0700', gnupg.path]);
   final gpg = ['--batch', '--homedir', gnupg.path];
@@ -177,7 +146,7 @@ Future<void> inside(
   try {
     await captureLogin(
       image,
-      File('/usr/share/edk2/ovmf/OVMF.stateless.fd'),
+      File('/usr/share/OVMF/OVMF.fd'),
       Directory(artifacts),
       loginScreen: loginScreen,
     );
@@ -195,7 +164,6 @@ Future<void> inDocker(String? flavor) async {
   final jobs = buildJobs();
   final repo = repository;
   final artifacts = await artifactDirectory(flavor);
-  final sdk = File(Platform.resolvedExecutable).parent.parent.path;
   final workspace = Platform.environment['CIVILIGHT_CI_WORKSPACE'];
   final temp = Platform.environment['RUNNER_TEMP'] ?? Directory.systemTemp.path;
   // Hosted runners may have a separate, larger temporary disk mounted on /mnt.
@@ -222,8 +190,21 @@ Future<void> inDocker(String? flavor) async {
     '$parent/civilight-ci.XXXXXXXX',
   ]);
   try {
-    // The image builder creates mount and PID namespaces and chroots into
-    // Gentoo. The container also supplies mkosi 26 and recent systemd tooling.
+    final recipe = await Directory.systemTemp.createTemp('civilight-builder-');
+    final String builder;
+    try {
+      final iid = '${recipe.path}/image-id';
+      await run('docker', [
+        'build',
+        '--network=host',
+        '--iidfile',
+        iid,
+        '-',
+      ], input: builderDockerfile());
+      builder = (await File(iid).readAsString()).trim();
+    } finally {
+      await recipe.delete(recursive: true);
+    }
     await run('docker', [
       'run',
       '--rm',
@@ -234,15 +215,13 @@ Future<void> inDocker(String? flavor) async {
       '--mount',
       'type=bind,src=${repo.path},dst=/src,readonly',
       '--mount',
-      'type=bind,src=$sdk,dst=/dart,readonly',
-      '--mount',
       'type=bind,src=$work,dst=/work',
       '--mount',
       'type=bind,src=${artifacts.path},dst=/artifacts',
       '--workdir',
       '/work',
-      'docker.io/library/fedora:45',
-      '/dart/bin/dart',
+      builder,
+      '/opt/dart/bin/dart',
       '/src/ci/build_and_capture.dart',
       '--inside',
       if (flavor != null) ...['--src', flavor],
@@ -258,7 +237,7 @@ Future<void> inGitLabContainer(String? flavor) async {
   } on BuildFailure catch (error) {
     throw BuildFailure(
       'The ubuntu Docker runner must allow mount and PID namespaces '
-      '(run the Fedora build container in privileged mode). $error',
+      '(run the Alpine build container in privileged mode). $error',
     );
   }
   final owner = Platform.environment['CIVILIGHT_ARTIFACT_OWNER'];

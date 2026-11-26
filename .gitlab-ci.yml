@@ -21,9 +21,14 @@ discover:
       docker run --rm --mount "type=bind,src=$CI_PROJECT_DIR,dst=/src,readonly"
       --workdir /src dart:3.14.1 dart run ci/flavor_matrix.dart --gitlab
       > image-pipeline.yml
+    - >-
+      docker run --rm --mount "type=bind,src=$CI_PROJECT_DIR,dst=/src,readonly"
+      --workdir /src dart:3.14.1 dart run ci/builder_image.dart
+      > builder.Dockerfile
   artifacts:
     paths:
       - image-pipeline.yml
+      - builder.Dockerfile
     expire_in: 1 day
 
 prepare-builder:
@@ -35,10 +40,10 @@ prepare-builder:
   script:
     - test -n "$CI_REGISTRY_IMAGE"
     - printf '%s' "$CI_REGISTRY_PASSWORD" | docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - builder="$CI_REGISTRY_IMAGE/builder:fedora45-$(sha256sum ci/Dockerfile | cut -d ' ' -f 1)"
+    - builder="$CI_REGISTRY_IMAGE/builder:alpine-edge-$(sha256sum ci/builder_image.dart | cut -d ' ' -f 1)"
     - >-
       docker pull "$builder" ||
-      (docker build --pull --network=host --file ci/Dockerfile --tag "$builder" ci
+      (docker build --pull --network=host --tag "$builder" - < builder.Dockerfile
       && docker push "$builder")
   after_script:
     - rm -f -- "$DOCKER_CONFIG/config.json"

@@ -42,8 +42,8 @@ Future<void> main(List<String> args) async {
             'mkdir -p out/ci',
             'printf \'%s\' "\$CI_REGISTRY_PASSWORD" | docker login '
                 '--username "\$CI_REGISTRY_USER" --password-stdin "\$CI_REGISTRY"',
-            'builder="\$CI_REGISTRY_IMAGE/builder:fedora45-'
-                '\$(sha256sum ci/Dockerfile | cut -d \' \' -f 1)"',
+            'builder="\$CI_REGISTRY_IMAGE/builder:alpine-edge-'
+                '\$(sha256sum ci/builder_image.dart | cut -d \' \' -f 1)"',
             'docker pull "\$builder"',
           ],
           'script': [

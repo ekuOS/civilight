@@ -1,6 +1,7 @@
 # Civilight development policy
 
 - Write all project scripts in Dart, not shell. Invoke external commands from Dart with explicit argument lists.
+- Do not commit Dockerfiles. Generate the CI builder recipe from the structured image and package definitions in `ci/builder_image.dart`.
 - Do not commit `.ebuild` files to this repository. Store each local ebuild as structured `NAME.ebuild.json` metadata and install operations, not shell source or a list of source lines. During the image build, Dart generates `.ebuild` files in the staged Portage repository, not in the checkout.
 - Make frequent, small, coherent signed commits (`git commit -S`). Keep unrelated changes in separate commits. Push each commit as part of the same task; do not leave it local unless the user asks you not to push.
 - `gitlab.nexryai.me` is protected by Cloudflare Access. Use `http://127.0.0.1:8081/api/v4/…` for GitLab API requests. The local proxy is a reverse proxy: replace the URL base instead of passing it to `curl --proxy`.
@@ -12,7 +13,7 @@
 - Use an x86-64 Linux host with Dart SDK 3, mkosi 26, and the systemd host tools
   `systemd-repart`, `systemd-firstboot`, `bootctl`, and `ukify`.
 - Install GNU coreutils and tar, util-linux with `unshare --map-auto` and
-  `sfdisk`, `curl`, `gpgv`, `btrfs-progs`, `dosfstools`, and `mtools`. The
+  `sfdisk`, `curl`, `gpg`, `gpgv`, `btrfs-progs`, `dosfstools`, and `mtools`. The
   README password setup uses OpenSSL. FAT image creation requires `iconv`
   support for CP850; on Fedora, install `glibc-gconv-extra` if it is missing.
 - Allow network access to Gentoo and the ekuOS glibc and kernel binhosts. No
@@ -102,13 +103,15 @@ When adding a flavor, also add its login-screen check to
 The [GitLab pipeline](https://gitlab.nexryai.me/ekuOS/civilight/-/pipelines)
 builds the minimal image and discovers flavors from directories immediately
 under `src/`. The `ubuntu` runner needs a trusted x86-64 Linux shell executor
-with Docker access: its disposable Fedora container runs with
-`docker run --privileged`. GitLab Container Registry stores the Fedora 45
-builder with Dart and the host tools preinstalled. The `prepare-builder`
-job uses the SHA-256 of `ci/Dockerfile` as the tag suffix. It pulls an
-existing image, or builds and pushes it on a cache miss; flavor jobs only
-pull it. To refresh the base image or package set, update `ci/Dockerfile`
-or remove the corresponding registry tag. The runner host does not need
+with Docker access: its disposable Alpine Edge container runs with
+`docker run --privileged`. GitLab Container Registry stores the builder with
+Dart and the host tools preinstalled. A Debian build stage supplies the
+systemd host tools that Alpine does not package. `discover` generates
+`builder.Dockerfile` for `prepare-builder`, which uses the SHA-256 of
+`ci/builder_image.dart` as the registry tag suffix. It pulls an existing
+image, or builds and pushes it on a cache miss; flavor jobs only pull it.
+To refresh the base image or package set, update the generator or remove
+the corresponding registry tag. The runner host does not need
 Dart or build packages installed. Allow at least 18 GiB free in Docker
 storage and up to 12 hours per image job. Adjust the runner's compile job
 count in [ci/flavor_matrix.dart](ci/flavor_matrix.dart) if memory is tight.

@@ -25,6 +25,14 @@ This builds the minimal image at `out/civilight.raw`. For a desktop, use
 to choose a destination and `--packages FILE` to replace the common
 [package list](packages.conf). Run `dart run build.dart --help` for all options.
 
+The GNOME image includes Files, Text Editor, Console, Loupe, Showtime,
+Decibels, Papers, Resources, Calculator, Clocks, and Logs. Showtime,
+Decibels, and Resources come from a pinned GURU snapshot.
+
+The Plasma image includes Dolphin, Konsole, Kate, Gwenview, Haruna, Elisa,
+Okular, Plasma System Monitor, Ark, KCalc, and Spectacle. Its SDDM greeter
+uses the Breeze theme. Neither image adds a graphical web browser.
+
 ## Boot the image
 
 To try it without changing the image, install QEMU with KVM, GTK, OpenGL,

@@ -10,3 +10,7 @@ media-libs/freetype harfbuzz
 media-libs/mesa llvm video_cards_virgl
 gui-apps/sddm systemd -elogind
 gui-apps/sddm-gentoo-config kwin systemd
+app-text/poppler nss qt6
+kde-apps/ark zip
+kde-frameworks/kfilemetadata taglib
+media-video/pipewire sound-server

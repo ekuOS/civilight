@@ -1,0 +1,4 @@
+gnome-extra/resources::guru ~amd64
+media-gfx/loupe ~amd64
+media-sound/decibels::guru ~amd64
+media-video/showtime::guru ~amd64

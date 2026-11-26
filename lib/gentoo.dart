@@ -107,6 +107,55 @@ class Gentoo {
     await File('${portageConfig.path}/$path').copy(target.path);
   }
 
+  Future<void> installGuruPackages(List<String> packages) async {
+    const revision = 'c5684d88873b2aa8c71ac109da47b536934e1e68';
+    const checksum =
+        'cae71b27df276ed803b16b7294532446559fdbb70834c17c330768901ba2943b';
+    // Import only the packages explicitly selected with category/name::guru.
+    final guruAtom = RegExp(r'^([\w+.-]+/[\w+.-]+)::guru$');
+    final selections = <String>{
+      for (final atom in packages)
+        if (guruAtom.firstMatch(atom) case final match?) match[1]!,
+    };
+    if (selections.isEmpty) return;
+
+    final temporary = await root.parent.createTemp('guru-');
+    try {
+      final archive = '${temporary.path}/guru.tar.gz';
+      await download(
+        'https://codeload.github.com/gentoo/guru/tar.gz/$revision',
+        archive,
+      );
+      final digest = await capture('sha256sum', ['--', archive]);
+      if (digest.split(' ').first != checksum) {
+        throw const BuildFailure('The GURU snapshot checksum does not match.');
+      }
+      const location = '/var/db/repos/guru';
+      await Directory(at(location)).create(recursive: true);
+      await run('tar', [
+        '--extract',
+        '--file',
+        archive,
+        '--directory',
+        at(location),
+        '--strip-components=1',
+        for (final path in [
+          'metadata/layout.conf',
+          'profiles/repo_name',
+          ...selections,
+        ])
+          'guru-$revision/$path',
+      ]);
+      await write('/etc/portage/repos.conf/civilight-guru.conf', '''
+[guru]
+location = $location
+auto-sync = no
+''');
+    } finally {
+      await temporary.delete(recursive: true);
+    }
+  }
+
   Future<void> inside(List<String> args, {String? input}) async {
     // Gentoo's env-update adds the active LLVM slot to ROOTPATH.
     final profile = File(at('/etc/profile.env'));
@@ -461,6 +510,7 @@ EXTRAVERSION =
         );
       }
       if (packages.isNotEmpty) {
+        await installGuruPackages(packages);
         await inside([
           targetKernel,
           ...cacheEnvironment,

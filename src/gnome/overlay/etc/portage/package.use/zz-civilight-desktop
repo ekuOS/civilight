@@ -9,3 +9,5 @@ x11-base/xwayland libei
 media-libs/harfbuzz icu
 media-libs/mesa llvm video_cards_virgl
 gnome-base/gdm systemd X wayland
+gnome-base/nautilus -previewer
+media-sound/vorbis-tools flac

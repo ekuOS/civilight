@@ -52,6 +52,13 @@
   depends on `sys-apps/uutils-coreutils`; `sys-apps/coreutils::gentoo` is masked
   for future updates as well. `sudo` and `visudo` come from sudo-rs; `su` and
   the host's tools are unchanged.
+- All images build the `curl` command from `net-misc/curl::civilight` with
+  private libcurl and LibreSSL archives. The public libcurl retains Gentoo's
+  OpenSSL ABI for applications that pass an OpenSSL `SSL_CTX` to libcurl.
+  The LibreSSL command does not provide HTTP/3 or ECH. When updating curl,
+  check the Gentoo ebuild against `lib/curl_ebuild.dart`. For LibreSSL
+  updates, change its archive and hashes in `curl-*.ebuild.json` and bump
+  the local curl revision so Portage rebuilds the embedded library.
 - The builder verifies the [ekuOS kernel binhost] overlay and installs the
   signed AppArmor package `sys-kernel/linux-eku-aa::ekuos-kernel` without a
   source fallback. The kernel must have Btrfs, NVMe, and the UEFI framebuffer

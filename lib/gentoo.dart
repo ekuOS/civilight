@@ -249,8 +249,26 @@ auto-sync = no
       '${portageConfig.parent.path}/repos/civilight',
       at('/var/db/repos/'),
     ]);
-    await materializeEbuilds(Directory(at('/var/db/repos/civilight')));
+    await materializeEbuilds(
+      Directory(at('/var/db/repos/civilight')),
+      Directory(at('/var/db/repos/gentoo')),
+    );
     await copyPortageConfig('repos.conf/civilight.conf');
+    await copyPortageConfig('package.use/civilight-curl');
+    await inside([
+      ...cacheEnvironment,
+      'emerge',
+      '--getbinpkg=n',
+      ...localBinpkgs,
+      'net-misc/curl::civilight',
+    ]);
+    if (!(await capture('chroot', [
+      root.path,
+      '/usr/bin/curl',
+      '--version',
+    ])).split('\n').first.contains('LibreSSL/')) {
+      throw const BuildFailure('The installed curl does not use LibreSSL.');
+    }
     await copyPortageConfig('package.mask/civilight-coreutils');
     await copyPortageConfig('package.env/civilight-release');
     await copyPortageConfig('env/civilight-release.conf');

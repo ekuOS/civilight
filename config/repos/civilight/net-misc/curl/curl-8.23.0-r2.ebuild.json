@@ -1,0 +1,10 @@
+{
+  "upstream": "curl-8.23.0-r1",
+  "libressl": {
+    "version": "4.4.1",
+    "mirror": "https://ftp.openbsd.org/pub/OpenBSD/LibreSSL",
+    "size": 9443539,
+    "blake2b": "fff2ad15909726b797401aa73ccf447ae8c4b9d6c35c1a4069adc5ce34bad17fa7e0189ecf11f781c08b899494e9e9fd4585abc9cd81df0ab41a121383048694",
+    "sha512": "0a77f737baedf6dc2735a6086b5f65250c1cf1f8937b09dd54c763655fcebf27682b25835f87eee51c5dec30ddb2c5977674dcfbf807efdc4c9194f96c4c3d49"
+  }
+}

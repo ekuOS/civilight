@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'commands.dart';
+import 'curl_ebuild.dart';
 
 String renderEbuild(Object? data) {
   const metadata = {
@@ -135,7 +136,7 @@ src_install() {
 }
 
 /// Materialize ebuild sources in a staged copy of the local Portage repository.
-Future<void> materializeEbuilds(Directory repository) async {
+Future<void> materializeEbuilds(Directory repository, Directory gentoo) async {
   final sources = <File>[];
   await for (final entry in repository.list(
     recursive: true,
@@ -156,7 +157,10 @@ Future<void> materializeEbuilds(Directory repository) async {
   for (final source in sources) {
     final String ebuild;
     try {
-      ebuild = renderEbuild(jsonDecode(await source.readAsString()));
+      final data = jsonDecode(await source.readAsString());
+      ebuild = data is Map<String, dynamic> && data.containsKey('upstream')
+          ? await renderCurlEbuild(source, gentoo, data)
+          : renderEbuild(data);
     } on FormatException catch (error) {
       throw BuildFailure(
         'Invalid ebuild source ${source.path}: ${error.message}',

@@ -185,6 +185,12 @@ Future<void> captureLogin(
       ],
       '-nic',
       'none',
+      // Boot the desktop greeter unattended; the published image still prompts
+      // for a user when booted normally.
+      if (loginScreen != LoginScreen.console) ...[
+        '-smbios',
+        'type=11,value=io.systemd.stub.kernel-cmdline-extra=systemd.firstboot=no',
+      ],
       '-monitor',
       'none',
       '-serial',

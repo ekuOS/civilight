@@ -13,7 +13,7 @@
 - Use an x86-64 Linux host with Dart SDK 3, mkosi 26, and the systemd host tools
   `systemd-repart`, `systemd-firstboot`, `bootctl`, and `ukify`.
 - Install GNU coreutils and tar, util-linux with `unshare --map-auto` and
-  `sfdisk`, `curl`, `gpg`, `gpgv`, `btrfs-progs`, `dosfstools`, and `mtools`. The
+  `sfdisk`, `curl`, `gpg`, `gpgv`, `e2fsprogs`, `dosfstools`, and `mtools`. The
   README password setup uses OpenSSL. FAT image creation requires `iconv`
   support for CP850; on Fedora, install `glibc-gconv-extra` if it is missing.
 - Allow network access to Gentoo and the ekuOS glibc and kernel binhosts. No
@@ -36,7 +36,7 @@
 - [packages.conf](packages.conf) and `--packages FILE` take one category/package
   atom per line; blank lines and `#` comments are ignored. Include any firmware
   needed by the target hardware. The build always installs systemd with its EFI
-  boot manager, Dracut, kmod, Btrfs tools, and AppArmor userspace and profiles.
+  boot manager, Dracut, kmod, ext4 tools, and AppArmor userspace and profiles.
 - Shared Portage settings live in [config/portage](config/portage). The LLVM
   profile uses the stage3's Clang, LLD, LLVM, compiler-rt, and libc++ when building
   additional packages from source.
@@ -62,8 +62,9 @@
   bump each local package revision to rebuild the embedded library.
 - The builder verifies the [ekuOS kernel binhost] overlay and installs the
   signed AppArmor package `sys-kernel/linux-eku-aa::ekuos-kernel` without a
-  source fallback. The kernel must have Btrfs, NVMe, and the UEFI framebuffer
-  console built in; the build stops if only an incompatible kernel is available.
+  source fallback. The kernel must have ext4, fscrypt, NVMe, and the UEFI
+  framebuffer console built in; the build stops if only an incompatible
+  kernel is available.
 - The builder generates the initramfs and unified kernel image for the installed
   kernel and checks that both EFI loader paths (`EFI/BOOT/BOOTX64.EFI` and
   `EFI/systemd/systemd-bootx64.efi`) contain the installed systemd-boot binary
@@ -104,6 +105,9 @@ uses greetd with tuigreet. Its `overlay/etc/greetd/config.toml` selects tty2,
 and `overlay/etc/systemd/system/greetd.service.d/tty2.conf` replaces the
 packaged tty1 conflict with tty2 conflicts. The kernel and systemd console
 stay on tty1 so they do not overwrite the greeter.
+The desktop images run `systemd-homed-firstboot.service` on tty1 before the
+greeter and default to fscrypt-backed homes. CI suppresses interactive
+first-boot prompts through QEMU firmware settings for its greeter checks.
 
 When adding a flavor, also add its login-screen check to
 [ci/capture_login.dart](ci/capture_login.dart).

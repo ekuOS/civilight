@@ -1,7 +1,7 @@
 # Civilight
 
 Civilight builds bootable ekuOS images from Gentoo for x86-64 UEFI systems.
-The raw image uses systemd-boot and a writable Btrfs root filesystem.
+The raw image uses systemd-boot and a writable ext4 root filesystem.
 
 ## Build an image
 
@@ -62,9 +62,11 @@ sudo dd if=out/civilight.raw of=/dev/sdX bs=16M status=progress conv=fsync
 ```
 
 Boot in UEFI mode with Secure Boot disabled. Kernel and systemd startup
-messages appear on the screen (tty1). Sign in as `root` with the
-password you set during the build. The root filesystem grows on larger
-drives, and Ethernet uses DHCP by default.
+messages appear on the screen (tty1). On the first boot of a desktop image,
+the console wizard lets you create a user with an fscrypt-encrypted home.
+You can skip account creation and sign in as `root` with the password you set
+during the build. The root filesystem grows on larger drives, and Ethernet
+uses DHCP by default.
 
 For images downloaded from GitLab CI, sign in as `root` with the initial
 password `root`. Change it with `passwd` after the first login.

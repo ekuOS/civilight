@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'commands.dart';
 
@@ -34,8 +35,21 @@ Future<void> verifyBootImage(File image, String release, Directory work) async {
     'value',
     image.path,
   ]);
-  if (rootFs != 'btrfs') {
-    throw BuildFailure('Expected a Btrfs root filesystem, found $rootFs.');
+  if (rootFs != 'ext4') {
+    throw BuildFailure('Expected an ext4 root filesystem, found $rootFs.');
+  }
+  // ext4's s_feature_incompat field contains the encryption feature bit.
+  final raw = await image.open();
+  try {
+    await raw.setPosition(rootOffset + 1024 + 0x60);
+    final features = ByteData.sublistView(await raw.read(4));
+    if (features.getUint32(0, Endian.little) & 0x10000 == 0) {
+      throw const BuildFailure(
+        'The ext4 root filesystem lacks fscrypt support.',
+      );
+    }
+  } finally {
+    await raw.close();
   }
   final offset = (esp.single['start'] as int) * sectorSize;
   final fat = '${image.path}@@$offset';
@@ -72,7 +86,7 @@ Future<void> verifyBootImage(File image, String release, Directory work) async {
   final uuid = (root.single['uuid'] as String).toLowerCase();
   if (roots.length != 1 ||
       roots.single.toLowerCase() != 'root=partuuid=$uuid' ||
-      !cmdline.contains('rootfstype=btrfs') ||
+      !cmdline.contains('rootfstype=ext4') ||
       sections['.uname']?['text']?.trim() != release ||
       (sections['.linux']?['size'] ?? 0) <= 0 ||
       (sections['.initrd']?['size'] ?? 0) <= 0) {

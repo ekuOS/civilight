@@ -479,7 +479,11 @@ auto-sync = no
     }
     final options = (await config.readAsLines()).toSet();
     for (final option in [
-      'BTRFS_FS',
+      'EXT4_FS',
+      'FS_ENCRYPTION',
+      'CRYPTO_AES',
+      'CRYPTO_CTS',
+      'CRYPTO_XTS',
       'BLK_DEV_NVME',
       'EFI_STUB',
       'DRM_EFIDRM',
@@ -591,7 +595,7 @@ EXTRAVERSION =
         'sys-apps/apparmor',
         'sys-apps/apparmor-utils',
         'sec-policy/apparmor-profiles',
-        'sys-fs/btrfs-progs',
+        'sys-fs/e2fsprogs',
       ]);
       await installRustUtilities(targetKernel);
       if (overlay != null) {
@@ -641,6 +645,13 @@ EXTRAVERSION =
           '/',
           'sys-auth/pambase[homed,systemd]',
         ]);
+        if (!await File(
+          at('/usr/lib/systemd/system/systemd-homed-firstboot.service'),
+        ).exists()) {
+          throw const BuildFailure(
+            'The systemd-homed first boot unit is missing.',
+          );
+        }
         await inside([
           'grep',
           '-q',
@@ -674,15 +685,31 @@ Name=en* eth*
 [Network]
 DHCP=yes
 ''');
-    await write(
-      '/etc/systemd/system-preset/00-civilight.preset',
-      '''
+    await write('/etc/systemd/system-preset/00-civilight.preset', '''
 enable apparmor.service
 enable systemd-networkd.service
 enable systemd-resolved.service
-${overlay != null ? 'enable bluetooth.service\nenable systemd-homed.service\n' : ''}''',
-    );
+''');
     if (overlay != null) {
+      await write('/etc/systemd/system-preset/00-civilight-homed.preset', '''
+enable bluetooth.service
+enable systemd-homed.service
+enable systemd-homed-firstboot.service
+''');
+      await write(
+        '/etc/systemd/system/systemd-homed-firstboot.service.d/tty1.conf',
+        '''
+[Unit]
+Before=display-manager.service greetd.service getty@tty1.service
+
+[Service]
+TTYPath=/dev/tty1
+''',
+      );
+      await write('/etc/systemd/homed.conf.d/10-civilight-storage.conf', '''
+[Home]
+DefaultStorage=fscrypt
+''');
       await write('/etc/systemd/user-preset/00-civilight-audio.preset', '''
 enable pipewire.socket
 enable pipewire-pulse.socket
@@ -695,7 +722,7 @@ disable pulseaudio.service
 PARTLABEL=civilight-esp /efi vfat umask=0077,nofail,x-systemd.automount 0 2
 ''');
     // On a larger target disk, enlarge the existing root GPT partition before
-    // growing the mounted Btrfs filesystem. Leave the ESP untouched.
+    // growing the mounted ext4 filesystem. Leave the ESP untouched.
     await write('/etc/repart.d/10-civilight-root.conf', '''
 [Partition]
 Type=root
@@ -711,7 +738,8 @@ After=systemd-growfs-root.service
     await Directory(at('/efi')).create();
     await run('chmod', ['0700', at('/efi')]);
     await write('/efi/loader/loader.conf', 'default civilight-$release.efi\n');
-    await write('/etc/machine-id', '');
+    // An empty machine-id generates a fresh ID but does not signal first boot.
+    await write('/etc/machine-id', overlay == null ? '' : 'uninitialized\n');
     if (overlay != null) await applyOverlay(overlay, root);
     await withMounts(() async {
       await inside([

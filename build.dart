@@ -23,7 +23,7 @@ Build a Gentoo AMD64 UEFI disk image with mkosi.
   --src NAME               Add src/NAME/packages.conf and overlay (e.g. sway)
   --output FILE            New raw image (default: out/civilight.raw)
   --temp-dir DIR           Parent for build workspaces (default: output directory)
-  --root-size-gib N        Minimum Btrfs root partition size (default: 8)
+  --root-size-gib N        Minimum ext4 root partition size (default: 8)
   --jobs N                 Parallel compiler jobs (default: 2)
   --portage-cache DIR      Reuse trusted distfiles and locally built packages
   --help                   Show this help
@@ -96,6 +96,14 @@ Future<void> makeDisk(
   String kernelRelease,
   File output,
 ) async {
+  final root = '${work.path}/root';
+  final size = await capture('du', ['--summarize', '--bytes', '--', root]);
+  final contents = int.parse(size.split('\t').first);
+  // Leave room for ext4 metadata, block rounding, and the journal without
+  // repart's ext4 minimization pass formatting a temporary 1 TiB filesystem.
+  final estimated = contents + contents ~/ 5 + gib ~/ 4;
+  final minimum = rootSize * gib;
+  final partitionSize = estimated > minimum ? estimated : minimum;
   // A Gentoo package can install a named pipe. mkosi 26 copies directory
   // trees with cp --copy-contents, which would wait on the pipe.
   await run('tar', [
@@ -108,7 +116,7 @@ Future<void> makeDisk(
     '--file',
     '${work.path}/root.tar',
     '--directory',
-    '${work.path}/root',
+    root,
     '.',
   ]);
   final repart = await Directory('${work.path}/mkosi.repart').create();
@@ -126,10 +134,9 @@ SizeMaxBytes=512M
 [Partition]
 Type=root
 Label=civilight-root
-Format=btrfs
+Format=ext4
 CopyFiles=/
-Minimize=guess
-SizeMinBytes=${rootSize}G
+SizeMinBytes=$partitionSize
 ''');
   await File('${work.path}/mkosi.conf').writeAsString('''
 [Distribution]
@@ -150,7 +157,7 @@ Bootloader=systemd-boot
 UnifiedKernelImages=unsigned
 UnifiedKernelImageFormat=civilight-&k
 Initrds=initrd
-KernelCommandLine=root=PARTUUID rootfstype=btrfs rw console=tty1 systemd.show_status=yes
+KernelCommandLine=root=PARTUUID rootfstype=ext4 rw console=tty1 systemd.show_status=yes
 CleanPackageMetadata=no
 Hostname=civilight
 Locale=C.UTF-8
@@ -160,6 +167,7 @@ SecureBoot=no
 
 [Build]
 BuildSources=
+Environment="SYSTEMD_REPART_MKFS_OPTIONS_EXT4=-O encrypt"
 PackageCacheDirectory=pkgcache
 WorkspaceDirectory=workspace
 ''');

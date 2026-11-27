@@ -6,12 +6,12 @@ const builderBase = 'docker.io/library/ubuntu:26.04';
 
 const ubuntuPackages = [
   'binutils',
-  'btrfs-progs',
   'ca-certificates',
   'coreutils',
   'cpio',
   'curl',
   'dosfstools',
+  'e2fsprogs',
   'fdisk',
   'gnupg',
   'gpgv',

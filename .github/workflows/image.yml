@@ -53,7 +53,7 @@ jobs:
           name: ${{ matrix.name }}-screenshot
           path: out/ci/${{ matrix.name }}/${{ (matrix.login == 'gdm' || matrix.login == 'sddm') && 'gui.png' || 'login.png' }}
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
       - name: Upload QEMU diagnostics
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -63,4 +63,4 @@ jobs:
             out/ci/${{ matrix.name }}/serial.log
             out/ci/${{ matrix.name }}/last-screen.png
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 3

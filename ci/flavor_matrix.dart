@@ -65,7 +65,7 @@ Future<void> main(List<String> args) async {
           'artifacts': {
             'name': 'civilight-${flavor['name']}',
             'when': 'always',
-            'expire_in': '14 days',
+            'expire_in': '3 days',
             'paths': [
               for (final file in [
                 'civilight.raw',

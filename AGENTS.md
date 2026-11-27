@@ -91,7 +91,9 @@ and `portageq match / sys-libs/glibc` to check installed versions.
 ## Desktop flavors
 
 `src/NAME/packages.conf` adds to the common package list, even when the latter
-is overridden with `--packages`. `src/NAME/overlay/` mirrors the guest
+is overridden with `--packages`. List desktop packages in each applicable
+flavor's `packages.conf`, including packages shared by all desktops.
+`src/NAME/overlay/` mirrors the guest
 filesystem. Portage settings in `overlay/etc/portage/` are applied before
 desktop package installation; the full overlay is applied afterwards, before
 initramfs generation. File modes and symlinks are preserved. Portage can use

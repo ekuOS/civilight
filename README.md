@@ -58,7 +58,8 @@ lsblk -o NAME,PATH,SIZE,MODEL,LOG-SEC,MOUNTPOINTS
 sudo dd if=out/civilight.raw of=/dev/sdX bs=16M status=progress conv=fsync
 ```
 
-Boot in UEFI mode with Secure Boot disabled. Sign in as `root` with the
+Boot in UEFI mode with Secure Boot disabled. Kernel and systemd startup
+messages appear on the screen (tty1). Sign in as `root` with the
 password you set during the build. The root filesystem grows on larger
 drives, and Ethernet uses DHCP by default.
 

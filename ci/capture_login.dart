@@ -35,10 +35,12 @@ Future<int> distinctColors(File ppm) async {
   if (int.parse(token()) != 255) {
     throw const BuildFailure('Unexpected PPM depth.');
   }
-  while (offset < bytes.length &&
-      const [32, 9, 10, 13].contains(bytes[offset])) {
-    offset++;
+  // The raster starts immediately after the single header separator.
+  if (offset >= bytes.length ||
+      !const [32, 9, 10, 13].contains(bytes[offset])) {
+    throw const BuildFailure('Missing PPM raster separator.');
   }
+  offset++;
   final pixels = width * height;
   if (bytes.length - offset < pixels * 3) {
     throw const BuildFailure('Truncated PPM screenshot.');
@@ -200,44 +202,15 @@ Future<void> captureLogin(
     Qmp? qmp;
     try {
       const greeterDelay = Duration(seconds: 20);
-      Stopwatch? sinceGraphicalTarget;
+      Stopwatch? sinceGreeter;
       final deadline = DateTime.now().add(
         Duration(minutes: graphical ? 15 : 8),
       );
       while (DateTime.now().isBefore(deadline)) {
         if (stopped != null) throw BuildFailure('QEMU exited ($stopped).');
-        final serialText = await serial.exists()
-            ? utf8.decode(await serial.readAsBytes(), allowMalformed: true)
-            : '';
-        // systemd colours "Reached target graphical.target" when writing to a
-        // console, which would hide the gate from a plain substring check.
-        final boot = serialText.replaceAll(
-          RegExp(r'\x1b\[[0-?]*[ -/]*[@-~]'),
-          '',
-        );
-        // Do not measure an early boot screen. The graphical login only
-        // appears after graphical.target, and a console getty is only
-        // meaningful once its prompt has been printed.
-        final booted = loginScreen == LoginScreen.console
-            ? boot.contains('civilight login:')
-            : boot.contains('Reached target Graphical Interface');
-        // graphical.target can be reached before GDM or SDDM draws its greeter.
-        if (graphical && booted && sinceGraphicalTarget == null) {
-          stdout.writeln(
-            'Graphical target reached; waiting ${greeterDelay.inSeconds}s '
-            'before capturing ${loginScreen.name}.',
-          );
-          sinceGraphicalTarget = Stopwatch()..start();
-        }
-        final greeterSettled =
-            !graphical ||
-            (sinceGraphicalTarget?.elapsed ?? Duration.zero) >= greeterDelay;
-        if (booted &&
-            greeterSettled &&
-            (loginScreen != LoginScreen.console &&
-                    await FileSystemEntity.type(monitor) !=
-                        FileSystemEntityType.notFound ||
-                boot.contains('civilight login:'))) {
+        if (qmp != null ||
+            await FileSystemEntity.type(monitor) !=
+                FileSystemEntityType.notFound) {
           if (qmp == null) {
             qmp = Qmp(
               await Socket.connect(
@@ -268,17 +241,24 @@ Future<void> captureLogin(
           ]);
           await File('${artifacts.path}/screen.txt').writeAsString(text);
           final prompt = RegExp(r'\bcivilight\s+login\b', caseSensitive: false);
-          // Never accept the tty1 getty behind a greeter. The greeters differ
-          // in wording and OCR quality, so accept any of their own labels.
+          // Require greeter labels so firmware and boot screens cannot pass
+          // merely because they use a graphical palette.
           final ready = switch (loginScreen) {
             LoginScreen.console => prompt.hasMatch(text),
-            LoginScreen.gdm || LoginScreen.sddm =>
+            LoginScreen.gdm =>
               !prompt.hasMatch(text) &&
-                  (colors > 32 ||
-                      RegExp(
-                        r'\b(?:log\s*in|login|password|username|not\s+listed)\b',
-                        caseSensitive: false,
-                      ).hasMatch(text)),
+                  colors > 32 &&
+                  RegExp(
+                    r'\b(?:username|not\s+listed|password)\b',
+                    caseSensitive: false,
+                  ).hasMatch(text),
+            LoginScreen.sddm =>
+              !prompt.hasMatch(text) &&
+                  colors > 32 &&
+                  RegExp(
+                    r'\b(?:desktop\s+session|plasma\s*\(wayland\)|virtual\s+keyboard|password)\b',
+                    caseSensitive: false,
+                  ).hasMatch(text),
             LoginScreen.tuigreet =>
               !prompt.hasMatch(text) &&
                   RegExp(r'civilight', caseSensitive: false).hasMatch(text) &&
@@ -287,7 +267,16 @@ Future<void> captureLogin(
                     caseSensitive: false,
                   ).hasMatch(text),
           };
-          if (ready) {
+          if (!ready) {
+            sinceGreeter = null;
+          } else if (graphical && sinceGreeter == null) {
+            sinceGreeter = Stopwatch()..start();
+            stdout.writeln(
+              '${loginScreen.name} detected; waiting ${greeterDelay.inSeconds}s '
+              'before capture.',
+            );
+          }
+          if (ready && (!graphical || sinceGreeter!.elapsed >= greeterDelay)) {
             final screenshot = await screen.copy(
               '${artifacts.path}/${graphical ? 'gui' : 'login'}.png',
             );

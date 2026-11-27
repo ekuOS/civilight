@@ -620,6 +620,10 @@ EXTRAVERSION =
           ],
           '--exclude=$glibcName $kernelName',
           if (overlay != null) ...[
+            'media-fonts/noto',
+            'media-fonts/noto-cjk',
+            'media-fonts/noto-emoji',
+            'media-fonts/stix-fonts',
             'media-video/pipewire',
             'media-video/wireplumber',
             'net-wireless/bluez',

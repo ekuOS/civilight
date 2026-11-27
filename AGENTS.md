@@ -14,7 +14,7 @@
   `systemd-repart`, `systemd-firstboot`, `bootctl`, and `ukify`.
 - Install GNU coreutils and tar, util-linux with `unshare --map-auto` and
   `sfdisk`, `curl`, `gpg`, `gpgv`, `e2fsprogs`, `dosfstools`, and `mtools`. The
-  README password setup uses OpenSSL. FAT image creation requires `iconv`
+  FAT image creation requires `iconv`
   support for CP850; on Fedora, install `glibc-gconv-extra` if it is missing.
 - Allow network access to Gentoo and the ekuOS glibc and kernel binhosts. No
   local kernel or glibc checkout is needed. Unprivileged builds need subordinate
@@ -105,10 +105,10 @@ uses greetd with tuigreet. Its `overlay/etc/greetd/config.toml` selects tty2,
 and `overlay/etc/systemd/system/greetd.service.d/tty2.conf` replaces the
 packaged tty1 conflict with tty2 conflicts. The kernel and systemd console
 stay on tty1 so they do not overwrite the greeter.
-The desktop images run `systemd-homed-firstboot.service` on tty1 before the
-greeter and default to fscrypt-backed homes. CI captures the setup wizard
-as `setup.png`, then skips account creation with an empty username and
-captures the greeter in the same QEMU boot.
+All images run `systemd-homed-firstboot.service` on tty1 before the login
+screen and default to fscrypt-backed homes. The wizard adds the first user
+to `wheel`; its sudo-rs policy requires that user's password. Root is locked
+at build time. The wizard repeats until an administrator has been created.
 
 When adding a flavor, also add its login-screen check to
 [ci/capture_login.dart](ci/capture_login.dart).
@@ -132,10 +132,12 @@ count in [ci/flavor_matrix.dart](ci/flavor_matrix.dart) if memory is tight.
 
 Each image boots in QEMU with UEFI and NVMe. A successful login-screen check
 publishes `civilight.raw`, the screenshot, and diagnostic logs. Failed checks
-upload available logs and the last screenshot, but not the image. GitLab
-images use `root` as the initial root password; the standalone password hash
-file is not uploaded. Job traces include separate build, verification, and
-artifact staging times.
+upload available logs and the last screenshot, but not the image. CI saves
+`setup.png` before creating a disposable administrator, then captures the
+login screen and verifies the administrator login, sudo, and root lock over
+a serial console. QEMU uses a temporary disk overlay, so published images
+still prompt for setup. Job traces include separate build, verification,
+and artifact staging times.
 
 Jobs on the same Docker host share `civilight-portage-v1-<project-id>` for
 distfiles and locally compiled packages, not workspaces or credentials.

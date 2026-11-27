@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import '../lib/commands.dart';
 
@@ -93,9 +94,113 @@ class Qmp {
     socket.destroy();
     await messages.cancel();
   }
+
+  Future<void> typeLine(String text) async {
+    for (final key in [...text.split(''), 'ret']) {
+      await command('send-key', {
+        'keys': [
+          {'type': 'qcode', 'data': key},
+        ],
+        'hold-time': 40,
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 70));
+    }
+  }
 }
 
 enum LoginScreen { console, gdm, sddm, tuigreet }
+
+enum SetupPrompt { username, password, repeatPassword, done }
+
+const testUser = 'ciadmin';
+
+String testPassword() {
+  // QMP types these keys directly into the wizard's default US layout.
+  const keys = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  final random = Random.secure();
+  return List.generate(24, (_) => keys[random.nextInt(keys.length)]).join();
+}
+
+Future<void> verifyAdministrator(
+  String socketPath,
+  File transcript,
+  String password,
+) async {
+  final console = await Socket.connect(
+    InternetAddress(socketPath, type: InternetAddressType.unix),
+    0,
+  );
+  // QEMU logs guest output separately. Keep draining the live connection so
+  // it can accept input without blocking guest output.
+  final output = console.listen((_) {});
+  var consumed = 0;
+  Future<void> expect(RegExp pattern, String description) async {
+    final watch = Stopwatch()..start();
+    while (watch.elapsed < const Duration(seconds: 60)) {
+      if (await transcript.exists()) {
+        final text = utf8
+            .decode(await transcript.readAsBytes(), allowMalformed: true)
+            .replaceAll('\r', '')
+            .replaceAll(
+              RegExp(
+                r'\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))',
+              ),
+              '',
+            );
+        final match = pattern.allMatches(text, consumed).firstOrNull;
+        if (match != null) {
+          consumed = match.end;
+          return;
+        }
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    throw BuildFailure('Serial login check did not see $description.');
+  }
+
+  try {
+    await expect(RegExp(r'civilight login:'), 'the login prompt');
+    console.write('$testUser\n');
+    await expect(RegExp(r'Password:'), 'the login password prompt');
+    console.write('$password\n');
+    await expect(
+      RegExp(r'ciadmin@civilight[^\n]*\$ '),
+      'the administrator shell',
+    );
+    console.write('id -Gn\n');
+    await expect(
+      RegExp(r'^ciadmin(?: [^\n]*)? wheel(?: [^\n]*)?$', multiLine: true),
+      'the wheel supplementary group',
+    );
+    console.write('sudo -k\n');
+    console.write('sudo -n /usr/bin/id -u\n');
+    await expect(
+      RegExp(
+        r'(?:interactive authentication|a password) is required',
+        caseSensitive: false,
+      ),
+      'sudo rejecting passwordless execution',
+    );
+    console.write(
+      'sudo -p "Civilight sudo password: " /usr/bin/passwd --status root\n',
+    );
+    await expect(
+      RegExp(r'^Civilight sudo password:', multiLine: true),
+      'the sudo password prompt',
+    );
+    console.write('$password\n');
+    await expect(
+      RegExp(r'^root L(?: |$)', multiLine: true),
+      'sudo authenticating the administrator and reporting root locked',
+    );
+    stdout.writeln(
+      'Verified administrator login, password-authenticated sudo, and locked root.',
+    );
+  } finally {
+    console.destroy();
+    await output.cancel();
+  }
+}
 
 /// Wayland greeters need a GL-capable virtio device. Probe a headless EGL
 /// context so a host without GL falls back to the software frame buffer.
@@ -153,7 +258,12 @@ Future<void> captureLogin(
   final scratch = await Directory.systemTemp.createTemp('civilight-qemu-');
   try {
     final monitor = '${scratch.path}/qmp';
+    final serialSocket = '${scratch.path}/serial';
     final serial = File('${artifacts.path}/serial.log');
+    final password = captureSetup ? testPassword() : null;
+    final kernelArguments = captureSetup
+        ? 'systemd.wants=serial-getty@ttyS0.service'
+        : 'systemd.firstboot=no systemd.mask=systemd-homed-firstboot.service';
     final screen = File('${scratch.path}/screen.png');
     final ppm = File('${scratch.path}/screen.ppm');
     final qemu = await Process.start('qemu-system-x86_64', [
@@ -186,15 +296,17 @@ Future<void> captureLogin(
       ],
       '-nic',
       'none',
-      // Keep standalone login checks usable with images before the wizard.
-      if (!captureSetup && loginScreen != LoginScreen.console) ...[
-        '-smbios',
-        'type=11,value=io.systemd.stub.kernel-cmdline-extra=systemd.firstboot=no',
-      ],
+      '-smbios',
+      'type=11,value=io.systemd.stub.kernel-cmdline-extra=$kernelArguments',
       '-monitor',
       'none',
+      if (captureSetup) ...[
+        '-chardev',
+        'socket,id=ci-serial,path=$serialSocket,server=on,wait=off,'
+            'logfile=${serial.absolute.path.replaceAll(',', ',,')}',
+      ],
       '-serial',
-      'file:${serial.absolute.path}',
+      captureSetup ? 'chardev:ci-serial' : 'file:${serial.absolute.path}',
       '-qmp',
       'unix:$monitor,server=on,wait=off',
       '-drive',
@@ -206,7 +318,7 @@ Future<void> captureLogin(
     int? stopped;
     unawaited(qemu.exitCode.then((code) => stopped = code));
     Qmp? qmp;
-    var waitingForSetup = captureSetup && loginScreen != LoginScreen.console;
+    var setup = captureSetup ? SetupPrompt.username : SetupPrompt.done;
     try {
       const greeterDelay = Duration(seconds: 20);
       Stopwatch? sinceGreeter;
@@ -247,23 +359,24 @@ Future<void> captureLogin(
             '11',
           ]);
           await File('${artifacts.path}/screen.txt').writeAsString(text);
-          if (waitingForSetup) {
-            // The wizard accepts an empty username to skip account creation.
-            // Only send Enter after seeing the prompt, not during early boot.
-            if (RegExp(
-              r'\buser\s*name\s+to\s+create\b',
-              caseSensitive: false,
-            ).hasMatch(text)) {
-              final screenshot = await screen.copy(
-                '${artifacts.path}/setup.png',
+          if (setup != SetupPrompt.done) {
+            final prompt = switch (setup) {
+              SetupPrompt.username => r'\buser\s*name\s+to\s+create\b',
+              SetupPrompt.password => r'\bnew\s+password\s+for\s+user\b',
+              SetupPrompt.repeatPassword => r'\brepeat\b',
+              SetupPrompt.done => throw StateError('Setup already finished'),
+            };
+            if (RegExp(prompt, caseSensitive: false).hasMatch(text)) {
+              if (setup == SetupPrompt.username) {
+                final screenshot = await screen.copy(
+                  '${artifacts.path}/setup.png',
+                );
+                stdout.writeln('Captured first-boot setup: ${screenshot.path}');
+              }
+              await qmp.typeLine(
+                setup == SetupPrompt.username ? testUser : password!,
               );
-              stdout.writeln('Captured first-boot setup: ${screenshot.path}');
-              await qmp.command('send-key', {
-                'keys': [
-                  {'type': 'qcode', 'data': 'ret'},
-                ],
-              });
-              waitingForSetup = false;
+              setup = SetupPrompt.values[setup.index + 1];
             }
           } else {
             final prompt = RegExp(
@@ -313,6 +426,9 @@ Future<void> captureLogin(
               stdout.writeln(
                 'Captured the guest login screen: ${screenshot.path}',
               );
+              if (password != null) {
+                await verifyAdministrator(serialSocket, serial, password);
+              }
               return;
             }
           }
@@ -335,8 +451,8 @@ Future<void> captureLogin(
           lines.skip(lines.length > 40 ? lines.length - 40 : 0).join('\n'),
         );
       }
-      final expected = waitingForSetup
-          ? 'the first-boot setup prompt'
+      final expected = setup != SetupPrompt.done
+          ? 'the first-boot ${setup.name} prompt'
           : 'the ${loginScreen.name} login prompt';
       throw BuildFailure(
         'QEMU did not show $expected. See the boot artifacts.',

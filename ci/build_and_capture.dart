@@ -104,23 +104,6 @@ Future<void> inside(
     throw const BuildFailure('The pinned Gentoo release key was not found.');
   }
 
-  // Downloadable GitLab images have a known initial login; other smoke tests
-  // use a disposable password. Never publish the separate hash file.
-  final initialPassword = imageArtifact != null
-      ? 'root'
-      : await capture('openssl', ['rand', '-base64', '32']);
-  final password = '$work/root-password.hash';
-  await run('install', ['-m', '0600', '/dev/null', password]);
-  final hash = await Process.start('openssl', ['passwd', '-6', '-stdin']);
-  final result = hash.stdout.pipe(File(password).openWrite());
-  final errors = hash.stderr.transform(systemEncoding.decoder).join();
-  hash.stdin.writeln(initialPassword);
-  await hash.stdin.close();
-  final status = await hash.exitCode;
-  await result;
-  final diagnostic = await errors;
-  if (status != 0)
-    throw BuildFailure('Could not hash the CI password: $diagnostic');
   final image = File('$work/civilight.raw');
   final buildArgs = [
     'run',
@@ -128,8 +111,6 @@ Future<void> inside(
     if (flavor != null) ...['--src', flavor, '--root-size-gib', '16'],
     '--gentoo-keyring',
     keyring,
-    '--root-password-file',
-    password,
     '--jobs',
     '$jobs',
     if (portageCache != null) ...['--portage-cache', portageCache],
@@ -149,7 +130,7 @@ Future<void> inside(
       File('/usr/share/ovmf/OVMF.fd'),
       Directory(artifacts),
       loginScreen: loginScreen,
-      captureSetup: flavor != null,
+      captureSetup: true,
     );
   } finally {
     stdout.writeln('QEMU login verification elapsed: ${boot.elapsed}');

@@ -533,7 +533,6 @@ auto-sync = no
 
   Future<String> install(
     List<String> packages,
-    String passwordHash,
     File initrd, {
     Directory? overlay,
   }) async {
@@ -545,17 +544,12 @@ auto-sync = no
         'package.mask/civilight-llvm',
         'package.env/civilight',
         'env/apparmor-libstdcxx.conf',
+        'env/civilight-pambase.conf',
       ]) {
         await copyPortageConfig(path);
       }
       if (overlay != null) {
-        for (final path in [
-          'package.use/civilight-desktop',
-          'package.env/civilight-desktop',
-          'env/civilight-pambase.conf',
-        ]) {
-          await copyPortageConfig(path);
-        }
+        await copyPortageConfig('package.use/civilight-desktop');
       }
       await inside(['emerge-webrsync', '--quiet']);
       await installGlibc();
@@ -590,6 +584,7 @@ EXTRAVERSION =
         '--newuse',
         '--oneshot',
         'sys-apps/systemd',
+        'sys-auth/pambase',
         'sys-kernel/dracut',
         'sys-apps/kmod',
         'sys-apps/apparmor',
@@ -628,36 +623,35 @@ EXTRAVERSION =
       }
       await Directory(at(kernelConfig)).delete(recursive: true);
       await installCivilightPackages();
-      await inside(['chpasswd', '--encrypted'], input: 'root:$passwordHash\n');
       final buildState = Directory(at('/var/tmp/portage'));
       if (await buildState.exists()) await buildState.delete(recursive: true);
+      await inside([
+        'portageq',
+        'has_version',
+        '/',
+        'sys-apps/systemd[homed,pam]',
+      ]);
+      await inside([
+        'portageq',
+        'has_version',
+        '/',
+        'sys-auth/pambase[homed,systemd]',
+      ]);
+      if (!await File(
+        at('/usr/lib/systemd/system/systemd-homed-firstboot.service'),
+      ).exists()) {
+        throw const BuildFailure(
+          'The systemd-homed first boot unit is missing.',
+        );
+      }
+      await inside([
+        'grep',
+        '-q',
+        'pam_systemd_home[.]so',
+        '/etc/pam.d/system-auth',
+      ]);
       // Desktop distfiles and cached binpkgs are build inputs, not image content.
       if (overlay != null) {
-        await inside([
-          'portageq',
-          'has_version',
-          '/',
-          'sys-apps/systemd[homed,pam]',
-        ]);
-        await inside([
-          'portageq',
-          'has_version',
-          '/',
-          'sys-auth/pambase[homed,systemd]',
-        ]);
-        if (!await File(
-          at('/usr/lib/systemd/system/systemd-homed-firstboot.service'),
-        ).exists()) {
-          throw const BuildFailure(
-            'The systemd-homed first boot unit is missing.',
-          );
-        }
-        await inside([
-          'grep',
-          '-q',
-          'pam_systemd_home[.]so',
-          '/etc/pam.d/system-auth',
-        ]);
         for (final path in [
           '/var/cache/distfiles',
           '/var/cache/binhost',
@@ -689,27 +683,40 @@ DHCP=yes
 enable apparmor.service
 enable systemd-networkd.service
 enable systemd-resolved.service
-''');
-    if (overlay != null) {
-      await write('/etc/systemd/system-preset/00-civilight-homed.preset', '''
-enable bluetooth.service
 enable systemd-homed.service
 enable systemd-homed-firstboot.service
 ''');
-      await write(
-        '/etc/systemd/system/systemd-homed-firstboot.service.d/tty1.conf',
-        '''
+    await write(
+      '/etc/systemd/system/systemd-homed-firstboot.service.d/tty1.conf',
+      r'''
 [Unit]
 Before=display-manager.service greetd.service getty@tty1.service
+# A skipped or interrupted setup must also run after the machine's first boot.
+ConditionFirstBoot=
+ConditionPathExists=!/var/lib/civilight-admin-configured
+StartLimitIntervalSec=0
 
 [Service]
 TTYPath=/dev/tty1
+Restart=on-failure
+RestartMode=direct
+RestartSec=2s
+ExecStart=
+ExecStart=homectl firstboot --prompt-new-user --prompt-shell=no --prompt-groups=no --mute-console=yes --member-of=wheel
+# homectl also exits successfully when the username prompt is skipped.
+ExecStartPost=/usr/bin/varlinkctl --quiet call /run/systemd/userdb/io.systemd.Home io.systemd.UserDatabase.GetMemberships '{"groupName":"wheel","service":"io.systemd.Home"}'
+ExecStartPost=/usr/bin/touch /var/lib/civilight-admin-configured
 ''',
-      );
-      await write('/etc/systemd/homed.conf.d/10-civilight-storage.conf', '''
+    );
+    await write('/etc/systemd/homed.conf.d/10-civilight-storage.conf', '''
 [Home]
 DefaultStorage=fscrypt
 ''');
+    if (overlay != null) {
+      await write(
+        '/etc/systemd/system-preset/00-civilight-bluetooth.preset',
+        'enable bluetooth.service\n',
+      );
       await write('/etc/systemd/user-preset/00-civilight-audio.preset', '''
 enable pipewire.socket
 enable pipewire-pulse.socket
@@ -738,10 +745,29 @@ After=systemd-growfs-root.service
     await Directory(at('/efi')).create();
     await run('chmod', ['0700', at('/efi')]);
     await write('/efi/loader/loader.conf', 'default civilight-$release.efi\n');
-    // An empty machine-id generates a fresh ID but does not signal first boot.
-    await write('/etc/machine-id', overlay == null ? '' : 'uninitialized\n');
+    await write('/etc/machine-id', 'uninitialized\n');
     if (overlay != null) await applyOverlay(overlay, root);
     await withMounts(() async {
+      await inside(['getent', 'group', 'wheel']);
+      // An expired, locked root account still works as the target of sudo.
+      await inside([
+        'usermod',
+        '--password',
+        '!',
+        '--expiredate',
+        '1970-01-02',
+        'root',
+      ]);
+      await write(
+        '/etc/ssh/sshd_config.d/00-civilight-root.conf',
+        'PermitRootLogin no\n',
+      );
+      await write(
+        '/etc/sudoers.d/civilight-wheel',
+        '%wheel ALL=(ALL:ALL) ALL\n',
+      );
+      await run('chmod', ['0440', at('/etc/sudoers.d/civilight-wheel')]);
+      await inside(['/usr/bin/visudo', '--check']);
       await inside([
         'dracut',
         '--force',

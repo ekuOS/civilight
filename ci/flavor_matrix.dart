@@ -69,7 +69,7 @@ Future<void> main(List<String> args) async {
             'paths': [
               for (final file in [
                 'civilight.raw',
-                if (flavor['src']!.isNotEmpty) 'setup.png',
+                'setup.png',
                 if (flavor['login'] == 'gdm' || flavor['login'] == 'sddm')
                   'gui.png'
                 else

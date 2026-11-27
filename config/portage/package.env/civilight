@@ -1,1 +1,2 @@
 sys-apps/apparmor apparmor-libstdcxx.conf
+sys-auth/pambase civilight-pambase.conf

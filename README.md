@@ -10,13 +10,10 @@ least 12 GiB of free workspace. See [host setup](AGENTS.md#host-setup) for
 the full dependency list. Desktop builds need substantially more time and space.
 
 Import the [Gentoo release signing key](https://www.gentoo.org/downloads/signatures/)
-and verify its fingerprint before exporting it. OpenSSL prompts for the root
-password; keep both the hash file and the resulting image private.
+and verify its fingerprint before exporting it.
 
 ```sh
 gpg --export 13EBBDBEDE7A12775DFDB1BABB572E0E2D182910 > gentoo-release.gpg
-umask 077
-openssl passwd -6 > root-password.hash
 dart run build.dart
 ```
 
@@ -35,10 +32,9 @@ uses the Breeze theme.
 
 All desktop flavors use PipeWire and WirePlumber by default, with ALSA,
 Bluetooth audio, and PulseAudio client compatibility. They also include
-Firefox with Wayland support, BlueZ, Flatpak, and systemd-homed with Gentoo
-PAM integration. The desktop images include Noto fonts for multilingual
-text and symbols, Noto Sans CJK for Chinese, Japanese, and Korean, Noto
-Color Emoji, and STIX fonts for mathematical notation.
+Firefox with Wayland support, BlueZ, and Flatpak. The desktop images include
+Noto fonts for multilingual text and symbols, Noto Sans CJK for Chinese,
+Japanese, and Korean, Noto Color Emoji, and STIX fonts for mathematical notation.
 
 Plasma also includes System Settings, Info Center, Bluedevil, and settings
 modules for Flatpak permissions, GTK appearance, power management, and SDDM.
@@ -62,13 +58,12 @@ sudo dd if=out/civilight.raw of=/dev/sdX bs=16M status=progress conv=fsync
 ```
 
 Boot in UEFI mode with Secure Boot disabled. Kernel and systemd startup
-messages appear on the screen (tty1). On the first boot of a desktop image,
-the console wizard lets you create a user with an fscrypt-encrypted home.
-You can skip account creation and sign in as `root` with the password you set
-during the build. The root filesystem grows on larger drives, and Ethernet
-uses DHCP by default.
-
-For images downloaded from GitLab CI, sign in as `root` with the initial
-password `root`. Change it with `passwd` after the first login.
+messages appear on the screen (tty1). All images, including Minimal and
+images downloaded from GitLab CI, start with a console wizard to create an
+administrator with an fscrypt-encrypted home. Sign in with that account and
+use its password for `sudo` (sudo-rs). The wizard adds it to the `wheel` group.
+Direct root login is disabled. If setup is skipped or interrupted, complete
+the wizard when it reappears. The root filesystem grows on larger drives,
+and Ethernet uses DHCP by default.
 
 See [AGENTS.md](AGENTS.md) for build internals, flavor development, and CI.

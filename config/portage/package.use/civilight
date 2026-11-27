@@ -1,6 +1,7 @@
 # The base image does not need GObject typelibs.
 dev-libs/glib -introspection
-sys-apps/systemd boot kernel-install apparmor
+sys-apps/systemd boot kernel-install apparmor homed cryptsetup pam openssl
+sys-auth/pambase homed systemd -pam_krb5
 sys-kernel/dracut systemd
 
 # Keep the desktop stack on the stage3 LLVM 22 slot.

@@ -15,8 +15,6 @@ Usage: dart run build.dart [--src NAME] [options]
 Build a Gentoo AMD64 UEFI disk image with mkosi.
 
   --gentoo-keyring FILE     Trusted Gentoo keyring (default: gentoo-release.gpg)
-  --root-password-file FILE
-                           SHA-512 crypt hash file (default: root-password.hash)
   --stage3 FILE            Use a Gentoo stage3 with a detached FILE.asc signature
                            (default: latest signed LLVM/systemd multilib stage3)
   --packages FILE          Package list (default: packages.conf beside build.dart)
@@ -42,7 +40,6 @@ class Options {
         ? const {'--temp-dir', '--output'}
         : const {
             '--gentoo-keyring',
-            '--root-password-file',
             '--stage3',
             '--packages',
             '--src',
@@ -195,17 +192,6 @@ Future<void> build(Options options) async {
   final keyring = options.path('--gentoo-keyring', 'gentoo-release.gpg');
   if (!await File(keyring).exists())
     throw BuildFailure('Keyring not found: $keyring.');
-  final passwordFile = File(
-    options.path('--root-password-file', 'root-password.hash'),
-  );
-  final passwordHash = (await passwordFile.readAsString()).trim();
-  if (!RegExp(
-    r'^\$6\$(?:rounds=[0-9]+\$)?[./0-9A-Za-z]{1,16}\$[./0-9A-Za-z]{86}$',
-  ).hasMatch(passwordHash)) {
-    throw const BuildFailure(
-      'Expected a SHA-512 crypt hash in --root-password-file.',
-    );
-  }
   final packages = await readPackages(
     File(
       options.path('--packages', script.resolve('packages.conf').toFilePath()),
@@ -261,7 +247,6 @@ Future<void> build(Options options) async {
     final initrd = File('${work.path}/initrd');
     final kernelRelease = await gentoo.install(
       {...packages, ...?flavor?.packages}.toList(),
-      passwordHash,
       initrd,
       overlay: flavor?.overlay,
     );

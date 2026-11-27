@@ -53,6 +53,14 @@ jobs:
           name: ${{ matrix.name }}-screenshot
           path: out/ci/${{ matrix.name }}/${{ (matrix.login == 'gdm' || matrix.login == 'sddm') && 'gui.png' || 'login.png' }}
           if-no-files-found: error
+           retention-days: 3
+      - name: Upload first-boot setup screenshot
+        if: ${{ !cancelled() && matrix.src != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}-setup
+          path: out/ci/${{ matrix.name }}/setup.png
+          if-no-files-found: ${{ job.status == 'success' && 'error' || 'ignore' }}
           retention-days: 3
       - name: Upload QEMU diagnostics
         if: ${{ !cancelled() }}

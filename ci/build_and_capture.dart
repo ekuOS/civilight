@@ -149,6 +149,7 @@ Future<void> inside(
       File('/usr/share/ovmf/OVMF.fd'),
       Directory(artifacts),
       loginScreen: loginScreen,
+      captureSetup: flavor != null,
     );
   } finally {
     stdout.writeln('QEMU login verification elapsed: ${boot.elapsed}');

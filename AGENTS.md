@@ -106,8 +106,9 @@ and `overlay/etc/systemd/system/greetd.service.d/tty2.conf` replaces the
 packaged tty1 conflict with tty2 conflicts. The kernel and systemd console
 stay on tty1 so they do not overwrite the greeter.
 The desktop images run `systemd-homed-firstboot.service` on tty1 before the
-greeter and default to fscrypt-backed homes. CI suppresses interactive
-first-boot prompts through QEMU firmware settings for its greeter checks.
+greeter and default to fscrypt-backed homes. CI captures the setup wizard
+as `setup.png`, then skips account creation with an empty username and
+captures the greeter in the same QEMU boot.
 
 When adding a flavor, also add its login-screen check to
 [ci/capture_login.dart](ci/capture_login.dart).

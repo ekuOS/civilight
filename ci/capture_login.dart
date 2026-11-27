@@ -137,6 +137,7 @@ Future<void> captureLogin(
   File firmware,
   Directory artifacts, {
   LoginScreen loginScreen = LoginScreen.console,
+  bool captureSetup = false,
 }) async {
   await artifacts.create(recursive: true);
   final graphical =
@@ -185,9 +186,8 @@ Future<void> captureLogin(
       ],
       '-nic',
       'none',
-      // Boot the desktop greeter unattended; the published image still prompts
-      // for a user when booted normally.
-      if (loginScreen != LoginScreen.console) ...[
+      // Keep standalone login checks usable with images before the wizard.
+      if (!captureSetup && loginScreen != LoginScreen.console) ...[
         '-smbios',
         'type=11,value=io.systemd.stub.kernel-cmdline-extra=systemd.firstboot=no',
       ],
@@ -206,6 +206,7 @@ Future<void> captureLogin(
     int? stopped;
     unawaited(qemu.exitCode.then((code) => stopped = code));
     Qmp? qmp;
+    var waitingForSetup = captureSetup && loginScreen != LoginScreen.console;
     try {
       const greeterDelay = Duration(seconds: 20);
       Stopwatch? sinceGreeter;
@@ -246,50 +247,74 @@ Future<void> captureLogin(
             '11',
           ]);
           await File('${artifacts.path}/screen.txt').writeAsString(text);
-          final prompt = RegExp(r'\bcivilight\s+login\b', caseSensitive: false);
-          // Require greeter labels so firmware and boot screens cannot pass
-          // merely because they use a graphical palette.
-          final ready = switch (loginScreen) {
-            LoginScreen.console => prompt.hasMatch(text),
-            LoginScreen.gdm =>
-              !prompt.hasMatch(text) &&
-                  colors > 32 &&
-                  RegExp(
-                    r'\b(?:username|not\s+listed|password)\b',
-                    caseSensitive: false,
-                  ).hasMatch(text),
-            LoginScreen.sddm =>
-              !prompt.hasMatch(text) &&
-                  colors > 32 &&
-                  RegExp(
-                    r'\b(?:desktop\s+session|plasma\s*\(wayland\)|virtual\s+keyboard|password)\b',
-                    caseSensitive: false,
-                  ).hasMatch(text),
-            LoginScreen.tuigreet =>
-              !prompt.hasMatch(text) &&
-                  RegExp(r'civilight', caseSensitive: false).hasMatch(text) &&
-                  RegExp(
-                    r'(?:username|authenticate)',
-                    caseSensitive: false,
-                  ).hasMatch(text),
-          };
-          if (!ready) {
-            sinceGreeter = null;
-          } else if (graphical && sinceGreeter == null) {
-            sinceGreeter = Stopwatch()..start();
-            stdout.writeln(
-              '${loginScreen.name} detected; waiting ${greeterDelay.inSeconds}s '
-              'before capture.',
+          if (waitingForSetup) {
+            // The wizard accepts an empty username to skip account creation.
+            // Only send Enter after seeing the prompt, not during early boot.
+            if (RegExp(
+              r'\buser\s*name\s+to\s+create\b',
+              caseSensitive: false,
+            ).hasMatch(text)) {
+              final screenshot = await screen.copy(
+                '${artifacts.path}/setup.png',
+              );
+              stdout.writeln('Captured first-boot setup: ${screenshot.path}');
+              await qmp.command('send-key', {
+                'keys': [
+                  {'type': 'qcode', 'data': 'ret'},
+                ],
+              });
+              waitingForSetup = false;
+            }
+          } else {
+            final prompt = RegExp(
+              r'\bcivilight\s+login\b',
+              caseSensitive: false,
             );
-          }
-          if (ready && (!graphical || sinceGreeter!.elapsed >= greeterDelay)) {
-            final screenshot = await screen.copy(
-              '${artifacts.path}/${graphical ? 'gui' : 'login'}.png',
-            );
-            stdout.writeln(
-              'Captured the guest login screen: ${screenshot.path}',
-            );
-            return;
+            // Require greeter labels so firmware and boot screens cannot pass
+            // merely because they use a graphical palette.
+            final ready = switch (loginScreen) {
+              LoginScreen.console => prompt.hasMatch(text),
+              LoginScreen.gdm =>
+                !prompt.hasMatch(text) &&
+                    colors > 32 &&
+                    RegExp(
+                      r'\b(?:username|not\s+listed|password)\b',
+                      caseSensitive: false,
+                    ).hasMatch(text),
+              LoginScreen.sddm =>
+                !prompt.hasMatch(text) &&
+                    colors > 32 &&
+                    RegExp(
+                      r'\b(?:desktop\s+session|plasma\s*\(wayland\)|virtual\s+keyboard|password)\b',
+                      caseSensitive: false,
+                    ).hasMatch(text),
+              LoginScreen.tuigreet =>
+                !prompt.hasMatch(text) &&
+                    RegExp(r'civilight', caseSensitive: false).hasMatch(text) &&
+                    RegExp(
+                      r'(?:username|authenticate)',
+                      caseSensitive: false,
+                    ).hasMatch(text),
+            };
+            if (!ready) {
+              sinceGreeter = null;
+            } else if (graphical && sinceGreeter == null) {
+              sinceGreeter = Stopwatch()..start();
+              stdout.writeln(
+                '${loginScreen.name} detected; waiting ${greeterDelay.inSeconds}s '
+                'before capture.',
+              );
+            }
+            if (ready &&
+                (!graphical || sinceGreeter!.elapsed >= greeterDelay)) {
+              final screenshot = await screen.copy(
+                '${artifacts.path}/${graphical ? 'gui' : 'login'}.png',
+              );
+              stdout.writeln(
+                'Captured the guest login screen: ${screenshot.path}',
+              );
+              return;
+            }
           }
         }
         await Future<void>.delayed(
@@ -310,8 +335,11 @@ Future<void> captureLogin(
           lines.skip(lines.length > 40 ? lines.length - 40 : 0).join('\n'),
         );
       }
+      final expected = waitingForSetup
+          ? 'the first-boot setup prompt'
+          : 'the ${loginScreen.name} login prompt';
       throw BuildFailure(
-        'QEMU did not show the ${loginScreen.name} login prompt. See the boot artifacts.',
+        'QEMU did not show $expected. See the boot artifacts.',
       );
     } finally {
       await qmp?.close();

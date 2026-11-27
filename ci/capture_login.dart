@@ -185,7 +185,10 @@ Future<void> verifyAdministrator(
       'sudo -p "Civilight sudo password: " /usr/bin/passwd --status root\n',
     );
     await expect(
-      RegExp(r'^Civilight sudo password:', multiLine: true),
+      RegExp(
+        r'^(?:\[sudo: Civilight sudo password: \] Password:|Civilight sudo password:)',
+        multiLine: true,
+      ),
       'the sudo password prompt',
     );
     console.write('$password\n');

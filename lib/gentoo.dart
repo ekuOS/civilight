@@ -620,6 +620,8 @@ EXTRAVERSION =
           ],
           '--exclude=$glibcName $kernelName',
           if (overlay != null) ...[
+            'media-video/pipewire',
+            'media-video/wireplumber',
             'net-wireless/bluez',
             'sys-apps/flatpak',
             'sys-auth/pambase',
@@ -687,6 +689,15 @@ enable systemd-networkd.service
 enable systemd-resolved.service
 ${overlay != null ? 'enable bluetooth.service\nenable systemd-homed.service\n' : ''}''',
     );
+    if (overlay != null) {
+      await write('/etc/systemd/user-preset/00-civilight-audio.preset', '''
+enable pipewire.socket
+enable pipewire-pulse.socket
+enable wireplumber.service
+disable pulseaudio.socket
+disable pulseaudio.service
+''');
+    }
     await write('/etc/fstab', '''
 PARTLABEL=civilight-esp /efi vfat umask=0077,nofail,x-systemd.automount 0 2
 ''');

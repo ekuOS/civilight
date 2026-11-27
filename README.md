@@ -33,8 +33,10 @@ The Plasma image includes Dolphin, Konsole, Kate, Gwenview, Haruna, Elisa,
 Okular, Plasma System Monitor, Ark, KCalc, and Spectacle. Its SDDM greeter
 uses the Breeze theme.
 
-All desktop flavors include Firefox with Wayland support, BlueZ, Flatpak,
-and systemd-homed with Gentoo PAM integration. Plasma also includes System
+All desktop flavors use PipeWire and WirePlumber by default, with ALSA,
+Bluetooth audio, and PulseAudio client compatibility. They also include
+Firefox with Wayland support, BlueZ, Flatpak, and systemd-homed with Gentoo
+PAM integration. Plasma also includes System
 Settings, Info Center, Bluedevil, and settings modules for Flatpak
 permissions, GTK appearance, power management, and SDDM.
 

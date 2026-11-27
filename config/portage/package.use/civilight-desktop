@@ -2,3 +2,5 @@ sys-apps/systemd homed cryptsetup pam openssl
 sys-auth/pambase homed systemd -pam_krb5
 sys-apps/flatpak policykit seccomp systemd
 www-client/firefox-bin wayland
+media-video/pipewire bluetooth dbus pipewire-alsa sound-server systemd -system-service
+media-video/wireplumber systemd -system-service

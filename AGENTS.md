@@ -65,6 +65,9 @@
   source fallback. The kernel must have ext4, fscrypt, NVMe, and the UEFI
   framebuffer console built in; the build stops if only an incompatible
   kernel is available.
+- All images install `app-admin/microvisor-rules::ekuos-microvisor` from the
+  [Microvisor Gentoo binhost], using the signed LLVM/systemd overlay and GPKG
+  with no source fallback.
 - The builder generates the initramfs and unified kernel image for the installed
   kernel and checks that both EFI loader paths (`EFI/BOOT/BOOTX64.EFI` and
   `EFI/systemd/systemd-bootx64.efi`) contain the installed systemd-boot binary
@@ -76,6 +79,7 @@
 
 [ekuOS glibc binhost]: https://github.com/ekuOS/glibc/blob/main/packaging/gentoo/README.md
 [ekuOS kernel binhost]: https://github.com/ekuOS/kernel/blob/main/packaging/gentoo/README.md
+[Microvisor Gentoo binhost]: https://ekuos.github.io/microvisor-lsm/en/installation
 
 Builds normally remove their own workspaces, even on failure. For leftovers
 after interruption, run `dart run build.dart clean --dry-run` with the same

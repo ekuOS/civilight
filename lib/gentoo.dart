@@ -15,6 +15,12 @@ const kernelName = 'sys-kernel/linux-eku-aa';
 const kernelRepo = 'ekuos-kernel';
 const kernelBinhost = 'https://ekuos.github.io/kernel/amd64/23.0/llvm/systemd';
 const kernelSigningFingerprint = '9420B68C629FACA5C38D1858EB89C00F0857F247';
+const microvisorName = 'app-admin/microvisor-rules';
+const microvisorRepo = 'ekuos-microvisor';
+const microvisorBinhost =
+    'https://ekuos.github.io/microvisor-lsm/gentoo/amd64/23.0/llvm/systemd';
+const microvisorSigningFingerprint = 'AD8AD34A8202C2CA1C954FE3F13E7C550245CF4F';
+const binaryOnlyPackages = '$glibcName $kernelName $microvisorName';
 
 Future<void> download(String url, String path) => run('curl', [
   '--fail',
@@ -219,7 +225,7 @@ auto-sync = no
       'emerge',
       '--color=n',
       '--getbinpkg=n',
-      '--exclude=$glibcName $kernelName',
+      '--exclude=$binaryOnlyPackages',
     ];
     // Avoid compiling a bootstrap Rust toolchain from source.
     await inside([
@@ -267,7 +273,7 @@ auto-sync = no
       'emerge',
       '--getbinpkg=n',
       ...localBinpkgs,
-      '--exclude=$glibcName $kernelName',
+      '--exclude=$binaryOnlyPackages',
       'net-misc/curl::civilight',
       'net-misc/openssh::civilight',
       'net-misc/wget::civilight',
@@ -279,7 +285,7 @@ auto-sync = no
         '--oneshot',
         '--getbinpkg=n',
         ...localBinpkgs,
-        '--exclude=$glibcName $kernelName',
+        '--exclude=$binaryOnlyPackages',
         'net-libs/libssh2::civilight',
       ]);
     }
@@ -397,22 +403,25 @@ auto-sync = no
     ]);
   }
 
-  Future<void> configureKernelBinhost() async {
-    await trustSigningKey(kernelRepo, kernelSigningFingerprint);
-    final scratch = await Directory(at('/var/tmp'))
-        .createTemp('kernel-binhost-');
+  Future<void> configureOverlayBinhost(
+    String repo,
+    String binhost,
+    String fingerprint,
+  ) async {
+    await trustSigningKey(repo, fingerprint);
+    final scratch = await Directory(at('/var/tmp')).createTemp('$repo-');
     try {
       const archive = 'overlay.tar.gz';
       const sums = 'SHA256SUMS';
       for (final name in [sums, '$sums.asc', archive]) {
-        await download('$kernelBinhost/$name', '${scratch.path}/$name');
+        await download('$binhost/$name', '${scratch.path}/$name');
       }
       final insideScratch =
           '/var/tmp/${scratch.uri.pathSegments.where((s) => s.isNotEmpty).last}';
       await inside([
         ...gpg,
         '--assert-signer',
-        kernelSigningFingerprint,
+        fingerprint,
         '--verify',
         '$insideScratch/$sums.asc',
         '$insideScratch/$sums',
@@ -424,11 +433,9 @@ auto-sync = no
       final file = '${scratch.path}/$archive';
       final actual = (await capture('sha256sum', [file])).split(' ').first;
       if (expected.length != 1 || actual != expected.single[1]) {
-        throw const BuildFailure(
-          'The ekuOS kernel overlay checksum does not match.',
-        );
+        throw BuildFailure('The $repo overlay checksum does not match.');
       }
-      final overlay = await Directory(at('/var/db/repos/$kernelRepo')).create();
+      final overlay = await Directory(at('/var/db/repos/$repo')).create();
       await run('tar', [
         '--extract',
         '--no-same-owner',
@@ -441,9 +448,9 @@ auto-sync = no
       await scratch.delete(recursive: true);
     }
     for (final path in [
-      'binrepos.conf/$kernelRepo.conf',
-      'repos.conf/$kernelRepo.conf',
-      'package.accept_keywords/$kernelRepo',
+      'binrepos.conf/$repo.conf',
+      'repos.conf/$repo.conf',
+      'package.accept_keywords/$repo',
     ]) {
       await copyPortageConfig(path);
     }
@@ -553,7 +560,11 @@ auto-sync = no
       }
       await inside(['emerge-webrsync', '--quiet']);
       await installGlibc();
-      await configureKernelBinhost();
+      await configureOverlayBinhost(
+        kernelRepo,
+        kernelBinhost,
+        kernelSigningFingerprint,
+      );
       await installBinpkg('$kernelName::$kernelRepo', [
         '--reinstall-atoms=$kernelName',
       ]);
@@ -571,6 +582,15 @@ EXTRAVERSION =
       await write('$kernelConfig/include/config/kernel.release', '$release\n');
       await File(at('/boot/config-$release')).copy(at('$kernelConfig/.config'));
       const targetKernel = 'KERNEL_DIR=$kernelConfig';
+      await configureOverlayBinhost(
+        microvisorRepo,
+        microvisorBinhost,
+        microvisorSigningFingerprint,
+      );
+      await installBinpkg('$microvisorName::$microvisorRepo', [
+        '--reinstall-atoms=$microvisorName',
+      ]);
+      await inside(['test', '-x', '/usr/bin/microvisor-rules']);
       await checkToolchain();
       await inside([
         targetKernel,
@@ -579,7 +599,7 @@ EXTRAVERSION =
         '--color=n',
         '--getbinpkg=n',
         ...localBinpkgs,
-        '--exclude=$glibcName $kernelName',
+        '--exclude=$binaryOnlyPackages',
         '--update',
         '--newuse',
         '--oneshot',
@@ -617,7 +637,7 @@ EXTRAVERSION =
             '--autounmask=n',
             '--newuse',
           ],
-          '--exclude=$glibcName $kernelName',
+          '--exclude=$binaryOnlyPackages',
           ...packages,
         ]);
       }

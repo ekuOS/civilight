@@ -21,6 +21,9 @@ This builds the minimal image at `out/civilight.raw`. For a desktop, use
 `--src gnome`, `--src plasma`, or `--src sway`. Use `--output FILE.raw`
 to choose a destination and `--packages FILE` to replace the common
 [package list](packages.conf). Run `dart run build.dart --help` for all options.
+The default list includes redistributable Linux device firmware and AMD/Intel
+CPU microcode for every flavor. Include the firmware packages you need if you
+replace the list with `--packages`.
 
 The GNOME image includes Files, Text Editor, Console, Loupe, Showtime,
 Decibels, Papers, Resources, Calculator, Clocks, and Logs. Showtime,

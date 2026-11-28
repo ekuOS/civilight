@@ -154,6 +154,7 @@ Bootloader=systemd-boot
 UnifiedKernelImages=unsigned
 UnifiedKernelImageFormat=civilight-&k
 Initrds=initrd
+MicrocodeHost=no
 KernelCommandLine=root=PARTUUID rootfstype=ext4 rw console=tty1 systemd.show_status=yes
 CleanPackageMetadata=no
 Hostname=civilight

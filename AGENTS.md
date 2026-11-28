@@ -34,8 +34,12 @@
   extraction. To reuse an archive, pass `--stage3 /path/to/stage3.tar.xz` and
   place its signature at `/path/to/stage3.tar.xz.asc`.
 - [packages.conf](packages.conf) and `--packages FILE` take one category/package
-  atom per line; blank lines and `#` comments are ignored. Include any firmware
-  needed by the target hardware. The build always installs systemd with its EFI
+  atom per line; blank lines and `#` comments are ignored. The default list
+  installs redistributable `linux-firmware` and `intel-microcode` for every
+  flavor. Include any firmware you need when replacing the default list.
+  Device firmware is installed uncompressed for linux-eku, and mkosi adds
+  AMD and Intel early microcode to the UKI without filtering by the build host.
+  The build always installs systemd with its EFI
   boot manager, Dracut, kmod, ext4 tools, and AppArmor userspace and profiles.
 - Shared Portage settings live in [config/portage](config/portage). The LLVM
   profile uses the stage3's Clang, LLD, LLVM, compiler-rt, and libc++ when building

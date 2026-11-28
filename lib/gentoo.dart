@@ -548,6 +548,7 @@ auto-sync = no
       await File('/etc/resolv.conf').copy(at('/etc/resolv.conf'));
       for (final path in [
         'package.use/civilight',
+        'package.license/civilight-firmware',
         'package.mask/civilight-llvm',
         'package.env/civilight',
         'env/apparmor-libstdcxx.conf',
@@ -793,6 +794,7 @@ After=systemd-growfs-root.service
         '--force',
         '--no-hostonly',
         '--no-hostonly-cmdline',
+        // mkosi adds AMD and Intel early microcode separately to the UKI.
         '--no-early-microcode',
         '--kver',
         release,

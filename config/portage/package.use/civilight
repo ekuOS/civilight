@@ -4,6 +4,11 @@ sys-apps/systemd boot kernel-install apparmor homed cryptsetup pam openssl
 sys-auth/pambase homed systemd -pam_krb5
 sys-kernel/dracut systemd
 
+# mkosi adds early microcode to the UKI. Keep device firmware uncompressed
+# so it works with linux-eku without relying on firmware decompressor support.
+sys-kernel/linux-firmware bindist redistributable -compress-xz -compress-zstd -dist-kernel -initramfs -savedconfig
+sys-firmware/intel-microcode split-ucode -dist-kernel -hostonly -initramfs
+
 # Keep the desktop stack on the stage3 LLVM 22 slot.
 llvm-runtimes/libclc llvm_slot_22 -llvm_slot_23
 dev-util/mesa_clc llvm_slot_22 -llvm_slot_23

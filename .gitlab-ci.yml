@@ -53,6 +53,7 @@ verify-images:
   stage: verify
   trigger:
     include:
+      - local: .gitlab/image.yml
       - artifact: image-pipeline.yml
         job: discover
     strategy: depend

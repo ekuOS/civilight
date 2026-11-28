@@ -117,6 +117,7 @@ Future<void> makeDisk(
     '.',
   ]);
   final repart = await Directory('${work.path}/mkosi.repart').create();
+  // A generic UKI includes firmware needed by early-boot drivers.
   await File('${repart.path}/00-esp.conf').writeAsString('''
 [Partition]
 Type=esp
@@ -124,8 +125,8 @@ Label=civilight-esp
 Format=vfat
 CopyFiles=/boot:/
 CopyFiles=/efi:/
-SizeMinBytes=512M
-SizeMaxBytes=512M
+SizeMinBytes=1G
+SizeMaxBytes=1G
 ''');
   await File('${repart.path}/10-root.conf').writeAsString('''
 [Partition]

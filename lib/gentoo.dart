@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'commands.dart';
 import 'ebuild.dart';
-import 'flavor.dart' show applyOverlay;
+import 'flavor.dart' show Binhost, applyOverlay;
 import 'image.dart' show systemdBootBinary;
 
 const autobuilds = 'https://distfiles.gentoo.org/releases/amd64/autobuilds';
@@ -379,9 +379,17 @@ auto-sync = no
 
   static const gpg = ['gpg', '--batch', '--homedir', '/etc/portage/gnupg'];
 
-  Future<void> trustSigningKey(String name, String fingerprint) async {
+  Future<void> trustSigningKey(
+    String name,
+    String fingerprint, {
+    File? key,
+  }) async {
     final signingKey = 'keys/$name.asc';
-    await copyPortageConfig(signingKey);
+    if (key == null) {
+      await copyPortageConfig(signingKey);
+    } else {
+      await write('/etc/portage/$signingKey', await key.readAsString());
+    }
     await inside([...gpg, '--import', '/etc/portage/$signingKey']);
     await inside([...gpg, '--import-ownertrust'], input: '$fingerprint:6:\n');
     await inside([...gpg, '--check-trustdb']);
@@ -409,6 +417,22 @@ auto-sync = no
     String fingerprint,
   ) async {
     await trustSigningKey(repo, fingerprint);
+    await fetchOverlay(repo, binhost, fingerprint);
+    for (final path in [
+      'binrepos.conf/$repo.conf',
+      'repos.conf/$repo.conf',
+      'package.accept_keywords/$repo',
+    ]) {
+      await copyPortageConfig(path);
+    }
+  }
+
+  /// Verify the binhost's signed SHA256SUMS and extract its overlay.
+  Future<void> fetchOverlay(
+    String repo,
+    String binhost,
+    String fingerprint,
+  ) async {
     final scratch = await Directory(at('/var/tmp')).createTemp('$repo-');
     try {
       const archive = 'overlay.tar.gz';
@@ -447,12 +471,47 @@ auto-sync = no
     } finally {
       await scratch.delete(recursive: true);
     }
-    for (final path in [
-      'binrepos.conf/$repo.conf',
-      'repos.conf/$repo.conf',
-      'package.accept_keywords/$repo',
-    ]) {
-      await copyPortageConfig(path);
+  }
+
+  /// Install a flavor's binhost-only packages after their dependencies.
+  /// getbinpkg-include and --getbinpkgonly keep Portage from building the
+  /// overlay ebuilds from source.
+  Future<void> installFlavorBinhosts(List<Binhost> binhosts) async {
+    for (final binhost in binhosts) {
+      final repo = binhost.repo;
+      await trustSigningKey(repo, binhost.fingerprint, key: binhost.key);
+      await fetchOverlay(repo, binhost.url, binhost.fingerprint);
+      await write('/etc/portage/binrepos.conf/$repo.conf', '''
+[$repo]
+priority = 9999
+sync-uri = ${binhost.url}/
+location = /var/cache/binhost/$repo
+verify-signature = true
+getbinpkg-include = ${binhost.packages.join(' ')}
+''');
+      await write('/etc/portage/repos.conf/$repo.conf', '''
+[$repo]
+location = /var/db/repos/$repo
+auto-sync = no
+''');
+      await write(
+        '/etc/portage/package.accept_keywords/$repo',
+        [for (final package in binhost.packages) '$package::$repo ~amd64\n']
+            .join(),
+      );
+      if (binhost.licenses.isNotEmpty) {
+        await write(
+          '/etc/portage/package.license/$repo',
+          [
+            for (final package in binhost.packages)
+              '$package::$repo ${binhost.licenses.join(' ')}\n',
+          ].join(),
+        );
+      }
+      for (final package in binhost.packages) {
+        await installBinpkg('$package::$repo', ['--reinstall-atoms=$package']);
+        await inside(['portageq', 'has_version', '/', '$package::$repo']);
+      }
     }
   }
 
@@ -544,6 +603,7 @@ auto-sync = no
     List<String> packages,
     File initrd, {
     Directory? overlay,
+    List<Binhost> binhosts = const [],
   }) async {
     late String release;
     await withMounts(() async {
@@ -644,6 +704,7 @@ EXTRAVERSION =
           ...packages,
         ]);
       }
+      await installFlavorBinhosts(binhosts);
       await Directory(at(kernelConfig)).delete(recursive: true);
       await installCivilightPackages();
       final buildState = Directory(at('/var/tmp/portage'));

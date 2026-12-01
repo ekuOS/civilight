@@ -464,8 +464,10 @@ auto-sync = no
       '/',
       '$kernelName::$kernelRepo',
     ]);
+    // Revised binpkgs keep the Portage revision in the release, e.g.
+    // 7.3.6-r8-eku-aa; revision 0 has none.
     final version = RegExp(
-      '^$kernelName-(\\d+\\.\\d+(?:\\.\\d+)?)(?:-r\\d+)?\$',
+      '^$kernelName-(\\d+\\.\\d+(?:\\.\\d+)?(?:-r\\d+)?)\$',
     ).firstMatch(cpv)?[1];
     if (version == null) {
       throw BuildFailure(

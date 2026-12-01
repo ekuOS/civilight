@@ -237,6 +237,7 @@ LoginScreen loginScreenFor(String? flavor) => switch (flavor) {
   'gnome' => LoginScreen.gdm,
   'plasma' => LoginScreen.sddm,
   'sway' => LoginScreen.tuigreet,
+  'mangowm' => LoginScreen.tuigreet,
   _ => throw BuildFailure('Add a login screen check for flavor $flavor.'),
 };
 

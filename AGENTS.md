@@ -110,11 +110,18 @@ filesystem. Portage settings in `overlay/etc/portage/` are applied before
 desktop package installation; the full overlay is applied afterwards, before
 initramfs generation. File modes and symlinks are preserved. Portage can use
 compatible signed Gentoo binaries or build desktop packages from source.
+An optional `src/NAME/binhosts.json` lists signed third-party binhosts.
+Each entry gives `repo`, `url` (the profile directory, without a trailing
+slash), the 40-digit signing `fingerprint`, the `packages` to install, and
+optional non-free `licenses`. Store the matching public key as
+`src/NAME/keys/REPO.asc`. The build verifies the signed `SHA256SUMS` and
+overlay, then installs those packages from GPKGs only, after the rest of the
+flavor. List their runtime dependencies in `packages.conf`.
 
 GNOME uses GDM; Plasma uses SDDM with a KWin greeter. Both use Wayland. Sway
-uses greetd with tuigreet. Its `overlay/etc/greetd/config.toml` selects tty2,
-and `overlay/etc/systemd/system/greetd.service.d/tty2.conf` replaces the
-packaged tty1 conflict with tty2 conflicts. The kernel and systemd console
+and MangoWM use greetd with tuigreet. Their `overlay/etc/greetd/config.toml`
+selects tty2, and `overlay/etc/systemd/system/greetd.service.d/tty2.conf`
+replaces the packaged tty1 conflict with tty2 conflicts. The kernel and systemd console
 stay on tty1 so they do not overwrite the greeter.
 All images run `systemd-homed-firstboot.service` on tty1 before the login
 screen and default to fscrypt-backed homes. The wizard adds the first user

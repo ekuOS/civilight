@@ -1,0 +1,15 @@
+[
+  {
+    "repo": "celer",
+    "url": "https://nexryai.github.io/celer/gentoo/amd64/23.0/llvm/systemd",
+    "fingerprint": "C56F05369EA434A905BE70A13BEB31C2C507FD64",
+    "packages": ["gui-apps/celer"]
+  },
+  {
+    "repo": "sway-screen-share-picker",
+    "url": "https://nexryai.github.io/sway-screen-share-picker/gentoo/amd64/23.0/llvm/systemd",
+    "fingerprint": "2A871D63398879830CC6FDBD0D52FDA6582B98CB",
+    "packages": ["gui-apps/sway-screen-share-picker"],
+    "licenses": ["all-rights-reserved"]
+  }
+]

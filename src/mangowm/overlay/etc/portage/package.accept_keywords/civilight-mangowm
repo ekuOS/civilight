@@ -1,0 +1,11 @@
+# Last-resort Unicode coverage, including the supplementary planes.
+media-fonts/unifont ~amd64
+
+# MangoWM and its session tools are testing packages in GURU and Gentoo.
+gui-wm/mangowm::guru ~amd64
+gui-libs/scenefx::guru ~amd64
+gui-apps/swaync::guru ~amd64
+gui-apps/gtklock::guru ~amd64
+gui-libs/gtk-session-lock::guru ~amd64
+dev-libs/granite ~amd64
+gui-libs/xdg-desktop-portal-wlr ~amd64

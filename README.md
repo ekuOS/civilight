@@ -18,7 +18,7 @@ dart run build.dart
 ```
 
 This builds the minimal image at `out/civilight.raw`. For a desktop, use
-`--src gnome`, `--src plasma`, or `--src sway`. Use `--output FILE.raw`
+`--src gnome`, `--src plasma`, `--src sway`, or `--src mangowm`. Use `--output FILE.raw`
 to choose a destination and `--packages FILE` to replace the common
 [package list](packages.conf). Run `dart run build.dart --help` for all options.
 The default list includes redistributable Linux device firmware and AMD/Intel
@@ -40,6 +40,15 @@ Noto fonts for multilingual text and symbols, Noto Sans CJK for Chinese,
 Japanese, and Korean, Noto Color Emoji, Noto Sans Math and STIX fonts for
 mathematical notation and styled letters such as 𝐀𝐫𝐜𝐚𝐝𝐢𝐚, and GNU Unifont
 as a last-resort fallback for other Unicode characters.
+
+The MangoWM image uses the MangoWM compositor with Waybar,
+SwayNotificationCenter, gtklock, and foot. It also includes the Celer
+launcher and the sway screen-share picker, both installed from their signed
+Gentoo binhosts. The default `/etc/mango/config.conf` binds Super+Space to
+Celer, Super+Return to foot, Super+L to gtklock, and Super+N to the
+notification center. Copy it to `~/.config/mango/config.conf` to customize
+it. Screen sharing uses xdg-desktop-portal-wlr, which runs the picker to
+choose a window or display.
 
 Plasma also includes System Settings, Info Center, Bluedevil, and settings
 modules for Flatpak permissions, GTK appearance, power management, and SDDM.

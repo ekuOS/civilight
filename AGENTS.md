@@ -79,7 +79,8 @@
   Both binpkgs and binhost settings remain in the image.
 - The default minimum root partition size is 8 GiB (`--root-size-gib N`).
   Local builds default to two parallel jobs (`--jobs N`). The workspace is
-  created in the output directory unless `--temp-dir DIR` is set.
+  created in `/var/tmp` unless `--temp-dir DIR` is set, so the output
+  directory receives only the finished image.
 
 [ekuOS glibc binhost]: https://github.com/ekuOS/glibc/blob/main/packaging/gentoo/README.md
 [ekuOS kernel binhost]: https://github.com/ekuOS/kernel/blob/main/packaging/gentoo/README.md
@@ -88,8 +89,9 @@
 Builds normally remove their own workspaces, even on failure. For leftovers
 after interruption, run `dart run build.dart clean --dry-run` with the same
 account, then repeat without `--dry-run` once the candidates look right.
-Use `--temp-dir DIR` to select the workspace parent and `--output FILE.raw`
-to scan that output directory for temporary image copies. Published images
+The clean command scans `/var/tmp` (or `--temp-dir DIR`) and the output
+directory (`out/`, or the directory of `--output FILE.raw`), which may hold
+temporary image copies or workspaces from older builds. Published images
 are kept.
 
 After boot, use `uname -r`, `findmnt -no FSTYPE /`, and

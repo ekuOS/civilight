@@ -20,7 +20,7 @@ Build a Gentoo AMD64 UEFI disk image with mkosi.
   --packages FILE          Package list (default: packages.conf beside build.dart)
   --src NAME               Add src/NAME/packages.conf and overlay (e.g. sway)
   --output FILE            New raw image (default: out/civilight.raw)
-  --temp-dir DIR           Parent for build workspaces (default: output directory)
+  --temp-dir DIR           Parent for build workspaces (default: /var/tmp)
   --root-size-gib N        Minimum ext4 root partition size (default: 8)
   --jobs N                 Parallel compiler jobs (default: 2)
   --portage-cache DIR      Reuse trusted distfiles and locally built packages
@@ -84,7 +84,8 @@ class Options {
     path('--output', Platform.script.resolve('out/civilight.raw').toFilePath()),
   );
 
-  Directory get workParent => Directory(path('--temp-dir', output.parent.path));
+  // Keep the output directory for finished images only.
+  Directory get workParent => Directory(path('--temp-dir', '/var/tmp'));
 }
 
 Future<void> makeDisk(
@@ -281,8 +282,8 @@ Future<void> main(List<String> args) async {
       if (clean) {
         for (final path in {
           options.workParent.path,
-          if (options.values.containsKey('--output'))
-            options.output.parent.path,
+          // Older builds placed workspaces beside the image.
+          options.output.parent.path,
         }) {
           await cleanWorkspaces(Directory(path), dryRun: dryRun);
         }

@@ -11,3 +11,5 @@
 >=llvm-runtimes/libcxxabi-23
 >=llvm-runtimes/libunwind-23
 >=llvm-runtimes/openmp-23
+# libclc accepts any translator slot; slot 23 would pull in LLVM 23.
+>=dev-util/spirv-llvm-translator-23

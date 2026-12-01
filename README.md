@@ -37,7 +37,9 @@ All desktop flavors use PipeWire and WirePlumber by default, with ALSA,
 Bluetooth audio, and PulseAudio client compatibility. They also include
 Firefox with Wayland support, BlueZ, and Flatpak. The desktop images include
 Noto fonts for multilingual text and symbols, Noto Sans CJK for Chinese,
-Japanese, and Korean, Noto Color Emoji, and STIX fonts for mathematical notation.
+Japanese, and Korean, Noto Color Emoji, Noto Sans Math and STIX fonts for
+mathematical notation and styled letters such as 𝐀𝐫𝐜𝐚𝐝𝐢𝐚, and GNU Unifont
+as a last-resort fallback for other Unicode characters.
 
 Plasma also includes System Settings, Info Center, Bluedevil, and settings
 modules for Flatpak permissions, GTK appearance, power management, and SDDM.

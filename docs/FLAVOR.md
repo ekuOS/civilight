@@ -112,39 +112,6 @@ therefore use tty2. Copy these files from `src/sway` or `src/mangowm`:
 Start the tuigreet greeting with `Civilight` (for example,
 `--greeting 'Civilight NAME'`). The CI login check looks for this text.
 
-### Structured stylesheets
-
-Write CSS files in the overlay as structured JSONC files ending in
-`.css.jsonc`. The build renders each one to a `.css` file at the same path
-with the same mode and does not install the source file. For example,
-`overlay/etc/xdg/civilight/waybar/style.css.jsonc` becomes
-`/etc/xdg/civilight/waybar/style.css`.
-
-```jsonc
-// Comments and trailing commas are allowed.
-{
-  "rules": [
-    {
-      "selectors": ["window#waybar"],
-      "declarations": {
-        "background": "rgba(32, 27, 20, 0.85)",
-        "color": "#ddca9e",
-      },
-    },
-    {
-      "selectors": ["#clock", "#tray"],
-      "declarations": { "padding": "0 10px" },
-    },
-  ],
-}
-```
-
-Rules and declarations keep their order. Put one selector in each
-`selectors` entry. Values may be strings or numbers. Escape double quotes in
-values, such as font family names, as `\"`. The build rejects values and
-selectors containing `;`, `{`, `}`, comment markers, or line breaks. Nested
-rules and at-rules such as `@media` are not supported.
-
 ## Signed third-party binhosts
 
 Use `binhosts.json` for packages that must come from a signed Gentoo binhost
@@ -201,7 +168,6 @@ Before pushing, run:
 
 ```sh
 dart analyze
-dart run test/stylesheet_test.dart
 dart run ci/flavor_matrix.dart
 ```
 

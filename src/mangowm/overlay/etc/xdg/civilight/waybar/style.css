@@ -1,0 +1,24 @@
+* {
+  font-family: "Noto Sans", "Noto Sans CJK JP", sans-serif;
+  font-size: 13px;
+}
+
+window#waybar {
+  background: rgba(32, 27, 20, 0.85);
+  color: #ddca9e;
+}
+
+#workspaces button {
+  padding: 0 6px;
+  color: #ddca9e;
+  background: none;
+}
+
+#workspaces button.active {
+  background: #ddca9e;
+  color: #201b14;
+}
+
+#clock, #tray, #network, #pulseaudio, #battery, #custom-notification {
+  padding: 0 10px;
+}

@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'commands.dart';
 import 'gentoo.dart' show readPackages;
-import 'stylesheet.dart';
 
 /// A signed Gentoo binhost with an overlay, declared in src/NAME/binhosts.json.
 /// Its packages are installed only from the binhost, never from source.
@@ -112,52 +111,18 @@ class Flavor {
 
 // Extract inside the guest: absolute symlinks in either tree must resolve
 // relative to the guest, not the build host. Preserve modes and symlinks,
-// but never import the checkout user's uid/gid into the image. Structured
-// `*.css.jsonc` files are rendered to `*.css` and not installed themselves.
+// but never import the checkout user's uid/gid into the image.
 Future<void> applyOverlay(
   Directory tree,
   Directory root, {
   String at = '/',
 }) async {
   if (!await tree.exists()) return;
-  // Render every stylesheet before changing the guest, so an invalid file
-  // cannot leave a partially applied overlay.
-  // The guest root sits in the build workspace, outside the checkout.
-  final generated = await root.parent.createTemp('css-');
-  try {
-    await for (final entry in tree.list(recursive: true, followLinks: false)) {
-      if (entry is! File || !entry.path.endsWith(stylesheetSuffix)) continue;
-      final relative = entry.path.substring(tree.path.length + 1);
-      final css = File(
-        '${generated.path}/'
-        '${relative.substring(0, relative.length - '.jsonc'.length)}',
-      );
-      await css.parent.create(recursive: true);
-      await css.writeAsString(
-        renderStylesheet(await entry.readAsString(), relative),
-      );
-      final mode = (await entry.stat()).mode & 0x1ff;
-      await run('chmod', [mode.toRadixString(8), css.path]);
-    }
-    await _extract(tree, root, at, exclude: '*$stylesheetSuffix');
-    await _extract(generated, root, at);
-  } finally {
-    await generated.delete(recursive: true);
-  }
-}
-
-Future<void> _extract(
-  Directory tree,
-  Directory root,
-  String at, {
-  String? exclude,
-}) async {
   final archive = await Process.start('tar', [
     '--create',
     '--file=-',
     '--owner=0',
     '--group=0',
-    if (exclude != null) '--exclude=$exclude',
     '-C',
     tree.path,
     '.',

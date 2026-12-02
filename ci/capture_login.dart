@@ -274,9 +274,14 @@ Future<void> verifyRootlessDocker(Socket console, Expect expect) async {
     );
   } on BuildFailure {
     // Leave the daemon's status and log in serial.log for diagnosis.
+    // Drop dockerd-rootless.sh's shell trace so the error lines remain.
     console.write(
       'systemctl --user --no-pager -l status docker.service; '
-      'journalctl --user --no-pager -u docker.service | tail -n 60; '
+      'journalctl --user --no-pager -b -o cat -u docker.service '
+      "| grep -v '^+' | tail -n 80; "
+      // The earlier sudo check leaves cached credentials on this console.
+      'sudo -n journalctl --no-pager -b -o short-monotonic -k '
+      "-g 'apparmor|audit|denied' | tail -n 20; "
       'echo diagnostics-done\n',
     );
     try {

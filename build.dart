@@ -253,6 +253,7 @@ Future<void> build(Options options) async {
       initrd,
       overlay: flavor?.overlay,
       binhosts: flavor?.binhosts ?? const [],
+      gitPackages: flavor?.gitPackages ?? const [],
     );
     await requireSpace(work.path, 2 * gib);
     await makeDisk(work, rootSize, kernelRelease, output);

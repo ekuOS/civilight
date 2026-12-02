@@ -13,6 +13,7 @@ const ubuntuPackages = [
   'dosfstools',
   'e2fsprogs',
   'fdisk',
+  'git',
   'gnupg',
   'gpgv',
   'gzip',

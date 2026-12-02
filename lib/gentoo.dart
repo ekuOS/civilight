@@ -3,6 +3,7 @@ import 'dart:io';
 import 'commands.dart';
 import 'ebuild.dart';
 import 'flavor.dart' show Binhost, applyOverlay;
+import 'git_package.dart';
 import 'image.dart' show systemdBootBinary;
 
 const autobuilds = 'https://distfiles.gentoo.org/releases/amd64/autobuilds';
@@ -247,6 +248,33 @@ auto-sync = no
     // Gentoo's sudo-rs ebuild can install the file as 0644; visudo wants 0440.
     await run('chmod', ['0440', at('/etc/sudoers-rs')]);
     await inside(['/usr/bin/visudo', '--check']);
+  }
+
+  /// Package each pinned Git repository into the staged civilight
+  /// repository and install it. See docs/GIT_PACKAGES.md.
+  Future<void> installGitPackages(List<GitPackage> packages) async {
+    if (packages.isEmpty) return;
+    final repository = Directory(at('/var/db/repos/civilight'));
+    final atoms = <String>[];
+    for (final package in packages) {
+      // Clone outside the guest; only the filtered tree is staged.
+      final scratch = await root.parent.createTemp('git-package-');
+      try {
+        atoms.add(await package.stage(repository, scratch));
+      } finally {
+        await scratch.delete(recursive: true);
+      }
+    }
+    await inside([
+      'emerge',
+      '--color=n',
+      '--getbinpkg=n',
+      '--usepkg=n',
+      ...atoms,
+    ]);
+    for (final atom in atoms) {
+      await inside(['portageq', 'has_version', '/', atom]);
+    }
   }
 
   Future<void> installCivilightPackages() async {
@@ -604,6 +632,7 @@ auto-sync = no
     File initrd, {
     Directory? overlay,
     List<Binhost> binhosts = const [],
+    List<GitPackage> gitPackages = const [],
   }) async {
     late String release;
     await withMounts(() async {
@@ -707,6 +736,7 @@ EXTRAVERSION =
       await installFlavorBinhosts(binhosts);
       await Directory(at(kernelConfig)).delete(recursive: true);
       await installCivilightPackages();
+      await installGitPackages(gitPackages);
       final buildState = Directory(at('/var/tmp/portage'));
       if (await buildState.exists()) await buildState.delete(recursive: true);
       await inside([

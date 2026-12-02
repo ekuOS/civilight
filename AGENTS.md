@@ -14,9 +14,9 @@
 - Use an x86-64 Linux host with Dart SDK 3, mkosi 26, and the systemd host tools
   `systemd-repart`, `systemd-firstboot`, `bootctl`, and `ukify`.
 - Install GNU coreutils and tar, util-linux with `unshare --map-auto` and
-  `sfdisk`, `curl`, `gpg`, `gpgv`, `e2fsprogs`, `dosfstools`, and `mtools`. The
-  FAT image creation requires `iconv`
-  support for CP850; on Fedora, install `glibc-gconv-extra` if it is missing.
+  `sfdisk`, `curl`, `git` (2.29 or later), `gpg`, `gpgv`, `e2fsprogs`,
+  `dosfstools`, and `mtools`. FAT image creation requires `iconv` support
+  for CP850; on Fedora, install `glibc-gconv-extra` if it is missing.
 - Allow network access to Gentoo and the ekuOS glibc and kernel binhosts. No
   local kernel or glibc checkout is needed. Unprivileged builds need subordinate
   UID/GID allocations and working `newuidmap` and `newgidmap`; root also works.
@@ -108,7 +108,8 @@ flavor's `packages.conf`, including packages shared by all desktops.
 `src/NAME/overlay/` mirrors the guest
 filesystem. Portage settings in `overlay/etc/portage/` are applied before
 desktop package installation; the full overlay is applied afterwards, before
-initramfs generation. File modes and symlinks are preserved. Portage can use
+initramfs generation. File modes and symlinks are preserved. See
+[docs/FLAVOR.md](docs/FLAVOR.md) for creating a flavor. Portage can use
 compatible signed Gentoo binaries or build desktop packages from source.
 An optional `src/NAME/binhosts.json` lists signed third-party binhosts.
 Each entry gives `repo`, `url` (the profile directory, without a trailing
@@ -117,6 +118,11 @@ optional non-free `licenses`. Store the matching public key as
 `src/NAME/keys/REPO.asc`. The build verifies the signed `SHA256SUMS` and
 overlay, then installs those packages from GPKGs only, after the rest of the
 flavor. List their runtime dependencies in `packages.conf`.
+Keep default desktop and theme settings in external Git repositories such as
+`ekuOS/eku-default-config-sway` and `ekuOS/eku-default-config-mango`, not in
+the overlay. `src/NAME/git-packages.json` packages the head of each listed
+branch, minus the files in its `.civilightignore`, into the staged
+`civilight` repository. See [docs/GIT_PACKAGES.md](docs/GIT_PACKAGES.md).
 
 GNOME uses GDM; Plasma uses SDDM with a KWin greeter. Both use Wayland. Sway
 and MangoWM use greetd with tuigreet. Their `overlay/etc/greetd/config.toml`

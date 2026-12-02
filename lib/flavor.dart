@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'commands.dart';
 import 'gentoo.dart' show readPackages;
+import 'git_package.dart';
 
 /// A signed Gentoo binhost with an overlay, declared in src/NAME/binhosts.json.
 /// Its packages are installed only from the binhost, never from source.
@@ -84,10 +85,11 @@ class Binhost {
 }
 
 class Flavor {
-  Flavor(this.source, this.packages, this.binhosts);
+  Flavor(this.source, this.packages, this.binhosts, this.gitPackages);
   final Directory source;
   final List<String> packages;
   final List<Binhost> binhosts;
+  final List<GitPackage> gitPackages;
   Directory get overlay => Directory('${source.path}/overlay');
 
   static Future<Flavor> load(String argument, Directory sources) async {
@@ -105,6 +107,7 @@ class Flavor {
       directory.absolute,
       await readPackages(list),
       await Binhost.load(directory.absolute),
+      await GitPackage.load(File('${directory.path}/git-packages.json')),
     );
   }
 }

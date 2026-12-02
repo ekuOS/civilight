@@ -66,6 +66,7 @@ String renderEbuild(Object? data) {
     'applets',
     'aliases',
     'file',
+    'tree',
   };
   if (install is! Map<String, dynamic> ||
       install.keys.any((key) => !installKeys.contains(key))) {
@@ -79,6 +80,22 @@ String renderEbuild(Object? data) {
     return name;
   }
 
+  if (install.containsKey('tree')) {
+    // Install a staged files/NAME tree that mirrors the guest filesystem,
+    // preserving modes and symlinks. Used by Git packages.
+    if (install.length != 1) {
+      throw const FormatException('A tree install only takes tree.');
+    }
+    final tree = filename(install['tree'], 'install.tree');
+    output
+      ..writeln()
+      ..writeln('src_install() {')
+      ..writeln(
+        '\tcp -dR --preserve=mode "\${FILESDIR}/$tree/." "\${ED}/" || die',
+      )
+      ..writeln('}');
+    return output.toString();
+  }
   final directory = field(install['directory'], 'install.directory');
   if (!directory.startsWith('/') ||
       directory

@@ -108,7 +108,10 @@ flavor's `packages.conf`, including packages shared by all desktops.
 `src/NAME/overlay/` mirrors the guest
 filesystem. Portage settings in `overlay/etc/portage/` are applied before
 desktop package installation; the full overlay is applied afterwards, before
-initramfs generation. File modes and symlinks are preserved. Portage can use
+initramfs generation. File modes and symlinks are preserved. Write
+stylesheets as structured `*.css.jsonc` files; the build renders each one
+to `*.css` and does not install the source. See
+[docs/FLAVOR.md](docs/FLAVOR.md) for creating a flavor. Portage can use
 compatible signed Gentoo binaries or build desktop packages from source.
 An optional `src/NAME/binhosts.json` lists signed third-party binhosts.
 Each entry gives `repo`, `url` (the profile directory, without a trailing

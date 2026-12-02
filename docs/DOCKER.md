@@ -30,18 +30,29 @@ When a flavor installs `app-containers/docker`, `configureRootlessDocker` in
   starting the daemon, the service creates a `rootless` Docker CLI context
   for `$XDG_RUNTIME_DIR/docker.sock` and selects it, so `docker` works
   without setting `DOCKER_HOST`.
+- **Keeps the encrypted home usable.** systemd-homed stores the fscrypt key
+  for an encrypted home in the user keyring. Each user namespace has its own
+  user keyring, so the daemon could not create files in `~/.local/share`
+  from inside rootlesskit's namespace (`required key not available`). The
+  service uses `KeyringMode=shared`, which gives it a session keyring linked
+  to the original user keyring. The namespace inherits that session keyring,
+  so Docker's data stays in the encrypted home.
+- **Selects iptables-nft.** The daemon programs NAT for its bridge networks
+  with `iptables` inside its network namespace. The ekuOS kernel provides
+  nf_tables with xtables compatibility, but not the legacy iptables tables or
+  the nftables `fib` expression that Docker's nftables backend needs. The
+  build installs `net-firewall/iptables[nftables]` and runs
+  `eselect iptables set xtables-nft-multi`, which also switches `ip6tables`.
 - **Loads kernel modules at boot.** An unprivileged daemon cannot load
   modules, so `/etc/modules-load.d/civilight-docker.conf` loads `overlay`,
-  `bridge`, `veth`, and `tun`.
+  `bridge`, `veth`, `tun`, `xt_MASQUERADE`, and `xt_mark`.
 
-The daemon uses slirp4netns for outbound networking and the nftables firewall
-backend (`--firewall-backend=nftables`) inside its network namespace. The
-ekuOS kernel provides native nftables NAT, overlayfs, and unprivileged user
-namespaces.
+The daemon uses slirp4netns for outbound networking and overlayfs for image
+storage.
 
 The flavors list `app-containers/docker`, `docker-cli`, `docker-buildx`,
-`sys-apps/rootlesskit`, and `app-containers/slirp4netns` in their
-`packages.conf`. [`config/portage/package.accept_keywords/civilight-docker`](../config/portage/package.accept_keywords/civilight-docker)
+`sys-apps/rootlesskit`, `app-containers/slirp4netns`, and
+`net-firewall/iptables` in their `packages.conf`. [`config/portage/package.accept_keywords/civilight-docker`](../config/portage/package.accept_keywords/civilight-docker)
 accepts their testing keywords.
 
 ## Using Docker

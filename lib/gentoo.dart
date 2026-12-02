@@ -300,6 +300,20 @@ auto-sync = no
     }
   }
 
+  Future<void> selectNftablesIptables() async {
+    // The rootless daemon programs NAT for its bridge networks with iptables.
+    // The ekuOS kernel provides nf_tables with xtables compatibility but not
+    // the legacy iptables tables, so select the nf_tables variant.
+    // This also switches the ip6tables links.
+    await inside(['eselect', 'iptables', 'set', 'xtables-nft-multi']);
+    for (final command in ['iptables', 'ip6tables']) {
+      final version = await capture('chroot', [root.path, command, '-V']);
+      if (!version.contains('nf_tables')) {
+        throw BuildFailure('$command does not use nf_tables: $version');
+      }
+    }
+  }
+
   /// Disable the root Docker and containerd daemons and give every regular
   /// user a rootless Docker daemon in their user manager. See docs/DOCKER.md.
   Future<void> configureRootlessDocker() async {
@@ -342,20 +356,24 @@ Description=Docker Application Container Engine (Rootless)
 Documentation=https://docs.docker.com/go/rootless/
 # Root and system accounts never run Docker; the root daemon is masked.
 ConditionUser=!@system
+StartLimitBurst=3
+StartLimitIntervalSec=60s
 
 [Service]
 Type=notify
 NotifyAccess=all
+# systemd-homed keeps the fscrypt key for the home directory in the user
+# keyring, which a new user namespace cannot see. A session keyring linked to
+# it is inherited by rootlesskit's namespace, so dockerd can write ~/.local.
+KeyringMode=shared
 # Point the docker CLI at this daemon without relying on DOCKER_HOST.
 ExecStartPre=-/usr/bin/docker context create rootless --description "Rootless Docker" --docker host=unix://%t/docker.sock
 ExecStartPre=/usr/bin/docker context use rootless
-ExecStart=/usr/bin/dockerd-rootless.sh --firewall-backend=nftables
+ExecStart=/usr/bin/dockerd-rootless.sh
 ExecReload=/bin/kill -s HUP \$MAINPID
 TimeoutSec=0
 RestartSec=2
 Restart=always
-StartLimitBurst=3
-StartLimitIntervalSec=60s
 LimitNOFILE=infinity
 LimitNPROC=infinity
 LimitCORE=infinity
@@ -376,6 +394,8 @@ overlay
 bridge
 veth
 tun
+xt_MASQUERADE
+xt_mark
 ''');
   }
 
@@ -844,6 +864,9 @@ EXTRAVERSION =
       await Directory(at(kernelConfig)).delete(recursive: true);
       await installCivilightPackages();
       await installGitPackages(gitPackages);
+      if (await File(at('/usr/bin/dockerd-rootless.sh')).exists()) {
+        await selectNftablesIptables();
+      }
       final buildState = Directory(at('/var/tmp/portage'));
       if (await buildState.exists()) await buildState.delete(recursive: true);
       await inside([

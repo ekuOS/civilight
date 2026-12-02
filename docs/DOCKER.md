@@ -30,8 +30,9 @@ When a flavor installs `app-containers/docker`, `configureRootlessDocker` in
   starting the daemon, the service creates a `rootless` Docker CLI context
   for `$XDG_RUNTIME_DIR/docker.sock` and selects it, so `docker` works
   without setting `DOCKER_HOST`.
-- **Keeps the encrypted home usable.** systemd-homed stores the fscrypt key
-  for an encrypted home in the user keyring. Each user namespace has its own
+- **Keeps the encrypted home usable** (see also [HOMED.md](HOMED.md)).
+  systemd-homed stores the fscrypt key for an encrypted home in the user
+  keyring. Each user namespace has its own
   user keyring, so the daemon could not create files in `~/.local/share`
   from inside rootlesskit's namespace (`required key not available`). The
   service uses `KeyringMode=shared`, which gives it a session keyring linked
@@ -45,7 +46,10 @@ When a flavor installs `app-containers/docker`, `configureRootlessDocker` in
   `eselect iptables set xtables-nft-multi`, which also switches `ip6tables`.
 - **Loads kernel modules at boot.** An unprivileged daemon cannot load
   modules, so `/etc/modules-load.d/civilight-docker.conf` loads `overlay`,
-  `bridge`, `veth`, `tun`, `xt_MASQUERADE`, and `xt_mark`.
+  `bridge`, `veth`, `tun`, and `xt_mark`. The DNAT and MASQUERADE targets
+  used for bridge NAT and published ports must be built into the kernel
+  (`CONFIG_NETFILTER_XT_NAT=y`, `CONFIG_NETFILTER_XT_TARGET_MASQUERADE=y`,
+  available from `linux-eku-aa-7.3.6-r10`); the build stops if they are not.
 
 The daemon uses slirp4netns for outbound networking and overlayfs for image
 storage.
@@ -125,8 +129,20 @@ in the first-boot wizard and checks that:
 - the root `docker.service`, `docker.socket`, and `containerd.service` are
   masked and no `dockerd` or `containerd` process runs as root;
 - the user's rootless daemon starts and `docker info` reports `rootless`;
-- a container imported from the static `docker-init` binary runs on the
-  default bridge network and exits successfully.
+- a container runs on the default bridge network and exits successfully;
+- `docker build` (BuildKit) builds an image from a context in the encrypted
+  home directory, and the image runs;
+- a port published with `-p 127.0.0.1:18080:8080` accepts TCP connections on
+  the host;
+- a container can create a file in a bind-mounted directory of the encrypted
+  home directory.
 
 The image stays offline during the check, so no image is pulled from a
-registry.
+registry. The test images are made from guest files: the static
+`docker-init` (tini) binary, and uutils coreutils with its libraries. Image
+pulls, outbound connections from containers, and accounts other than the
+first-boot user are not checked.
+
+The checks are in [`ci/guest_checks.dart`](../ci/guest_checks.dart). If one
+fails, CI prints the daemon's status, its journal without the startup script's
+trace, and kernel denials to `serial.log`.

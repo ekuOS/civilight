@@ -14,7 +14,7 @@ extension GuestConfig on Gentoo {
     if (desktop) {
       await configureDesktopServices();
       if (await exists('/usr/bin/dockerd-rootless.sh')) {
-        await configureRootlessDocker();
+        await configureRootlessDocker(release);
       }
     }
     await configureBoot(release);
@@ -112,7 +112,23 @@ disable pulseaudio.service
 
   /// Disable the root Docker and containerd daemons and give every regular
   /// user a rootless Docker daemon in their user manager. See docs/DOCKER.md.
-  Future<void> configureRootlessDocker() async {
+  Future<void> configureRootlessDocker(String release) async {
+    // The daemon cannot load modules from its user namespace, and iptables
+    // needs these targets for bridge NAT and published ports.
+    final options = (await File(
+      at('/boot/config-$release'),
+    ).readAsLines()).toSet();
+    for (final option in [
+      'NETFILTER_XT_NAT',
+      'NETFILTER_XT_TARGET_MASQUERADE',
+      'NFT_COMPAT',
+    ]) {
+      if (!options.contains('CONFIG_$option=y')) {
+        throw BuildFailure(
+          'Rootless Docker requires CONFIG_$option=y in the $release kernel.',
+        );
+      }
+    }
     for (final unit in [
       'docker.service',
       'docker.socket',
@@ -191,7 +207,6 @@ overlay
 bridge
 veth
 tun
-xt_MASQUERADE
 xt_mark
 ''');
   }

@@ -42,6 +42,10 @@ Japanese, and Korean, Noto Color Emoji, Noto Sans Math and STIX fonts for
 mathematical notation and styled letters such as 𝐀𝐫𝐜𝐚𝐝𝐢𝐚, and GNU Unifont
 as a last-resort fallback for other Unicode characters.
 
+The Sway image includes foot and the sway screen-share picker, installed from
+its signed Gentoo binhost. Screen sharing uses xdg-desktop-portal-wlr, which
+runs the picker to choose a window or display.
+
 The MangoWM image uses the MangoWM compositor with Waybar,
 SwayNotificationCenter, gtklock, and foot. It also includes the Celer
 launcher and the sway screen-share picker, both installed from their signed

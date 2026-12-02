@@ -28,6 +28,19 @@ Future<void> verifyAdministrator(SerialConsole console, String password) =>
         'the administrator shell',
       );
       log.info('ok  $testUser signed in on the serial console');
+      // Both need the fscrypt key that systemd-homed keeps in the user
+      // keyring; see docs/HOMED.md.
+      await console.checkStatus(
+        'touch ~/civilight-login && rm ~/civilight-login',
+        'login-write',
+        'the login session can create files in the encrypted home',
+      );
+      await console.checkStatus(
+        'systemd-run --user --wait --quiet touch ~/civilight-service && '
+            'rm ~/civilight-service',
+        'service-write',
+        'user services can create files in the encrypted home',
+      );
       await console.check(
         'id -Gn',
         RegExp(r'^ciadmin(?: [^\n]*)? wheel(?: [^\n]*)?$', multiLine: true),
@@ -106,11 +119,67 @@ Future<void> verifyRootlessDocker(SerialConsole console) =>
           'a container runs on the default bridge network',
           timeout: const Duration(minutes: 5),
         );
+        await _checkBuild(console);
+        await _checkPortsAndMounts(console);
       } on BuildFailure {
         await _printDockerDiagnostics(console);
         rethrow;
       }
     });
+
+/// Build an image with BuildKit from a context in the encrypted home.
+Future<void> _checkBuild(SerialConsole console) async {
+  console.send(
+    r'rm -rf ~/civilight-build && mkdir ~/civilight-build && '
+    r'cp /usr/bin/docker-init ~/civilight-build/ && '
+    r"printf 'FROM scratch\nCOPY docker-init /docker-init\n"
+    r'ENTRYPOINT ["/docker-init", "--version"]\n'
+    r"' > ~/civilight-build/Dockerfile",
+  );
+  await console.checkStatus(
+    'docker build -q -t civilight-built ~/civilight-build >/dev/null && '
+        r'out=$(docker run --rm civilight-built) && '
+        r'echo "$out" | grep -q "^tini version"',
+    'build',
+    'docker build creates an image that runs',
+    timeout: const Duration(minutes: 8),
+  );
+}
+
+/// Publish a port and bind-mount a directory of the encrypted home.
+Future<void> _checkPortsAndMounts(SerialConsole console) async {
+  // uutils coreutils is one binary that acts by its name, so copies named
+  // sleep and touch plus its libraries make a small offline image.
+  await console.checkStatus(
+    r'tar -C / -ch usr/bin/sleep usr/bin/touch '
+        r"$(ldd /usr/bin/sleep | grep -o '/[^ ]*' | sed 's|^/||' | sort -u) "
+        '| docker import - civilight-tools >/dev/null',
+    'tools',
+    'an image with coreutils can be imported',
+    timeout: const Duration(minutes: 3),
+  );
+  // rootlesskit accepts connections on the host side of a published port,
+  // so a TCP handshake shows that the port is published.
+  await console.checkStatus(
+    'docker run -d --name civilight-port -p 127.0.0.1:18080:8080 '
+        'civilight-tools /usr/bin/sleep 300 >/dev/null && '
+        "timeout 60 bash -c 'until exec 3<>/dev/tcp/127.0.0.1/18080; "
+        "do sleep 1; done' 2>/dev/null; "
+        r's=$?; docker rm -f civilight-port >/dev/null; (exit $s)',
+    'port',
+    'a published port accepts connections on the host',
+    timeout: const Duration(minutes: 3),
+  );
+  await console.checkStatus(
+    'rm -rf ~/civilight-bind && mkdir ~/civilight-bind && '
+        'docker run --rm -v ~/civilight-bind:/data civilight-tools '
+        '/usr/bin/touch /data/from-container && '
+        'test -e ~/civilight-bind/from-container',
+    'bind',
+    'a container writes to a bind-mounted directory in the encrypted home',
+    timeout: const Duration(minutes: 3),
+  );
+}
 
 /// Leave the daemon's status and log in serial.log for diagnosis.
 Future<void> _printDockerDiagnostics(SerialConsole console) async {
@@ -121,7 +190,7 @@ Future<void> _printDockerDiagnostics(SerialConsole console) async {
     "| grep -v '^+' | tail -n 80; "
     // The earlier sudo check leaves cached credentials on this console.
     'sudo -n journalctl --no-pager -b -o short-monotonic -k '
-    "-g 'apparmor|audit|denied' | tail -n 20; "
+    "-g 'apparmor=\"DENIED\"|denied' | tail -n 20; "
     'echo diagnostics-done',
   );
   try {

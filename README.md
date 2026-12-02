@@ -66,6 +66,10 @@ runs its own Docker daemon, so `docker` works without `sudo`. See
 Plasma also includes System Settings, Info Center, Bluedevil, and settings
 modules for Flatpak permissions, GTK appearance, power management, and SDDM.
 
+Packages built from source use hardened compiler defaults, including
+`_FORTIFY_SOURCE=3`, libc++ hardening, zero-initialized stack variables, and
+CET markings. See [docs/HARDENING.md](docs/HARDENING.md).
+
 All images identify themselves as **ekuOS Civilight** in `/etc/os-release`,
 which is installed by `sys-apps/civilight-release`.
 

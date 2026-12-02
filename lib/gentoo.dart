@@ -215,6 +215,29 @@ auto-sync = no
     await inside(['ld.lld', '--version']);
   }
 
+  /// Confirm that clang-common installed the hardened defaults before any
+  /// package is built from source with them.
+  Future<void> checkHardening() async {
+    await inside([
+      'grep',
+      '-q',
+      '_LIBCPP_HARDENING_MODE_EXTENSIVE',
+      '/etc/clang/gentoo-hardened.cfg',
+    ]);
+    await inside([
+      'grep',
+      '-q',
+      'define _FORTIFY_SOURCE 3',
+      '/usr/include/gentoo/fortify.h',
+    ]);
+    await inside([
+      'grep',
+      '-qx',
+      '-Xarch_host -fcf-protection=full',
+      '/etc/clang/gentoo-cet.cfg',
+    ]);
+  }
+
   Future<void> installRustUtilities(String targetKernel) async {
     for (final path in [
       'package.accept_keywords/civilight-tools',
@@ -717,7 +740,9 @@ auto-sync = no
     await withMounts(() async {
       await File('/etc/resolv.conf').copy(at('/etc/resolv.conf'));
       for (final path in [
+        'make.conf',
         'package.use/civilight',
+        'package.use/clang',
         'package.license/civilight-firmware',
         'package.mask/civilight-llvm',
         'package.env/civilight',
@@ -783,7 +808,9 @@ EXTRAVERSION =
         'sys-apps/apparmor-utils',
         'sec-policy/apparmor-profiles',
         'sys-fs/e2fsprogs',
+        'llvm-core/clang-common',
       ]);
+      await checkHardening();
       await installRustUtilities(targetKernel);
       if (overlay != null) {
         await applyOverlay(

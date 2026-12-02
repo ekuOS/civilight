@@ -19,7 +19,7 @@
       docker run --rm --name "civilight-build-$CI_JOB_ID" --privileged \
         --network=host --env CIVILIGHT_BUILD_JOBS \
         --env "CIVILIGHT_ARTIFACT_OWNER=$(id -u):$(id -g)" \
-        --mount "type=volume,src=civilight-portage-v1-$CI_PROJECT_ID,dst=/portage-cache" \
+        --mount "type=volume,src=civilight-portage-v2-$CI_PROJECT_ID,dst=/portage-cache" \
         --mount "type=bind,src=$CI_PROJECT_DIR,dst=/src,readonly" \
         --mount "type=bind,src=$CI_PROJECT_DIR/out/ci,dst=/artifacts" \
         "$builder" /opt/dart/bin/dart /src/ci/build_and_capture.dart --gitlab "$@"

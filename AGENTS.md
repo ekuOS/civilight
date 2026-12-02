@@ -44,7 +44,11 @@
   boot manager, Dracut, kmod, ext4 tools, and AppArmor userspace and profiles.
 - Shared Portage settings live in [config/portage](config/portage). The LLVM
   profile uses the stage3's Clang, LLD, LLVM, compiler-rt, and libc++ when building
-  additional packages from source.
+  additional packages from source. `config/portage/make.conf` replaces the
+  stage3's file and adds `-ftrivial-auto-var-init=zero` and
+  `-fzero-call-used-regs=used-gpr`; `package.use/clang` builds
+  `clang-common` with `hardened cet`. CET is marked, not enforced. See
+  [docs/HARDENING.md](docs/HARDENING.md).
 - Portage replaces the stage3 C library with `sys-libs/glibc-2.44-r4` from the
   [ekuOS glibc binhost] for `23.0/llvm/systemd`, covering x86-64 and i386.
   It verifies the GPKG signature with the bundled ekuOS key and does not fall
@@ -168,7 +172,7 @@ a serial console. QEMU uses a temporary disk overlay, so published images
 still prompt for setup. Job traces include separate build, verification,
 and artifact staging times.
 
-Jobs on the same Docker host share `civilight-portage-v1-<project-id>` for
+Jobs on the same Docker host share `civilight-portage-v2-<project-id>` for
 distfiles and locally compiled packages, not workspaces or credentials.
 Portage writes completed binpkgs directly to the cache and reuses only those
 with compatible USE flags and dependencies. Between jobs, the cache retains
@@ -179,7 +183,7 @@ distfiles; these are between-job budgets, not filesystem quotas.
 
 Keep the cache volume on a trusted runner. To reset it, remove it only when
 no image jobs are running; the next job recreates it. Bump the cache version
-in `ci/flavor_matrix.dart` when changing the build profile, toolchain ABI,
+in `.gitlab/image.yml` when changing the build profile, toolchain ABI,
 or build flags in ways Portage cannot detect.
 
 The [GitHub Actions configuration](.github/workflows/image.yml) is also in

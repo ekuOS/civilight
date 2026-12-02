@@ -1,0 +1,7 @@
+# Default clang hardening; see docs/HARDENING.md.
+# hardened: _FORTIFY_SOURCE=3, _GLIBCXX_ASSERTIONS, and libc++'s extensive
+#           hardening mode.
+# cet:      Mark objects for IBT and shadow stacks with -fcf-protection=full.
+#           Marking does not enforce CET; the ekuOS kernel leaves user-space
+#           shadow stacks disabled.
+llvm-core/clang-common hardened cet

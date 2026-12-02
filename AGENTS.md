@@ -129,6 +129,11 @@ and MangoWM use greetd with tuigreet. Their `overlay/etc/greetd/config.toml`
 selects tty2, and `overlay/etc/systemd/system/greetd.service.d/tty2.conf`
 replaces the packaged tty1 conflict with tty2 conflicts. The kernel and systemd console
 stay on tty1 so they do not overwrite the greeter.
+Desktop flavors install rootless Docker. The build masks the root
+`docker.service`, `docker.socket`, and `containerd.service`, allocates
+subordinate IDs for the systemd-homed UID range, and enables a per-user
+`docker.service`. CI checks a container run by the first-boot user. See
+[docs/DOCKER.md](docs/DOCKER.md).
 All images run `systemd-homed-firstboot.service` on tty1 before the login
 screen and default to fscrypt-backed homes. The wizard adds the first user
 to `wheel`; its sudo-rs policy requires that user's password. Root is locked

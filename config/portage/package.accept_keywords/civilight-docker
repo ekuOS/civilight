@@ -1,0 +1,7 @@
+# Rootless Docker on desktop flavors. See docs/DOCKER.md.
+app-containers/docker ~amd64
+app-containers/docker-cli ~amd64
+app-containers/docker-buildx ~amd64
+app-containers/runc ~amd64
+app-containers/slirp4netns ~amd64
+sys-apps/rootlesskit ~amd64

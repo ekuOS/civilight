@@ -277,6 +277,85 @@ auto-sync = no
     }
   }
 
+  /// Disable the root Docker and containerd daemons and give every regular
+  /// user a rootless Docker daemon in their user manager. See docs/DOCKER.md.
+  Future<void> configureRootlessDocker() async {
+    for (final unit in [
+      'docker.service',
+      'docker.socket',
+      'containerd.service',
+    ]) {
+      final mask = Link(at('/etc/systemd/system/$unit'));
+      if (await FileSystemEntity.type(mask.path, followLinks: false) !=
+          FileSystemEntityType.notFound) {
+        await File(mask.path).delete();
+      }
+      await mask.create('/dev/null');
+    }
+    // systemd-homed allocates UIDs 60001-60513. Give each a distinct
+    // subordinate range in 0x70000000-0x7FFDFFFF, which systemd leaves
+    // unused, so homed users need no per-user setup by root.
+    const homedFirst = 60001;
+    const homedLast = 60513;
+    const firstSubordinate = 0x70000000;
+    const count = 65536;
+    final ranges = StringBuffer();
+    for (var uid = homedFirst; uid <= homedLast; uid++) {
+      ranges.writeln(
+        '$uid:${firstSubordinate + (uid - homedFirst) * count}:$count',
+      );
+    }
+    for (final path in ['/etc/subuid', '/etc/subgid']) {
+      final file = File(at(path));
+      final existing = await file.exists() ? await file.readAsString() : '';
+      if (existing.trim().isNotEmpty) {
+        throw BuildFailure('Unexpected subordinate ID entries in $path.');
+      }
+      await file.writeAsString(ranges.toString());
+    }
+    await write('/etc/systemd/user/docker.service', '''
+[Unit]
+Description=Docker Application Container Engine (Rootless)
+Documentation=https://docs.docker.com/go/rootless/
+# Root and system accounts never run Docker; the root daemon is masked.
+ConditionUser=!@system
+
+[Service]
+Type=notify
+NotifyAccess=all
+# Point the docker CLI at this daemon without relying on DOCKER_HOST.
+ExecStartPre=-/usr/bin/docker context create rootless --description "Rootless Docker" --docker host=unix://%t/docker.sock
+ExecStartPre=/usr/bin/docker context use rootless
+ExecStart=/usr/bin/dockerd-rootless.sh --firewall-backend=nftables
+ExecReload=/bin/kill -s HUP \$MAINPID
+TimeoutSec=0
+RestartSec=2
+Restart=always
+StartLimitBurst=3
+StartLimitIntervalSec=60s
+LimitNOFILE=infinity
+LimitNPROC=infinity
+LimitCORE=infinity
+TasksMax=infinity
+Delegate=yes
+KillMode=mixed
+
+[Install]
+WantedBy=default.target
+''');
+    await write('/etc/systemd/user-preset/00-civilight-docker.preset', '''
+enable docker.service
+''');
+    // Unprivileged processes cannot load the modules the rootless daemon
+    // needs inside its user namespace.
+    await write('/etc/modules-load.d/civilight-docker.conf', '''
+overlay
+bridge
+veth
+tun
+''');
+  }
+
   Future<void> installCivilightPackages() async {
     await run('cp', [
       '-a',
@@ -649,6 +728,7 @@ auto-sync = no
       }
       if (overlay != null) {
         await copyPortageConfig('package.use/civilight-desktop');
+        await copyPortageConfig('package.accept_keywords/civilight-docker');
       }
       await inside(['emerge-webrsync', '--quiet']);
       await installGlibc();
@@ -838,6 +918,9 @@ enable wireplumber.service
 disable pulseaudio.socket
 disable pulseaudio.service
 ''');
+      if (await File(at('/usr/bin/dockerd-rootless.sh')).exists()) {
+        await configureRootlessDocker();
+      }
     }
     await write('/etc/fstab', '''
 PARTLABEL=civilight-esp /efi vfat umask=0077,nofail,x-systemd.automount 0 2

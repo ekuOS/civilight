@@ -58,6 +58,11 @@ and the Sway image's appearance defaults come from
 [eku-default-config-sway](https://github.com/ekuOS/eku-default-config-sway). Screen sharing uses
 xdg-desktop-portal-wlr, which runs the picker to choose a window or display.
 
+All desktop flavors include Docker in rootless mode. The root Docker and
+containerd daemons are disabled; the account created by the first-boot wizard
+runs its own Docker daemon, so `docker` works without `sudo`. See
+[docs/DOCKER.md](docs/DOCKER.md).
+
 Plasma also includes System Settings, Info Center, Bluedevil, and settings
 modules for Flatpak permissions, GTK appearance, power management, and SDDM.
 

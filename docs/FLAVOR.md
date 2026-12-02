@@ -39,8 +39,8 @@ are ignored. The atoms are added to the common
 common list.
 
 List every desktop package the flavor needs, including packages that other
-desktop flavors also list, such as fonts, PipeWire, BlueZ, Flatpak, and
-Firefox. Flavors do not share package lists.
+desktop flavors also list, such as fonts, PipeWire, BlueZ, Flatpak,
+Firefox, and the rootless Docker packages described in [DOCKER.md](DOCKER.md). Flavors do not share package lists.
 
 ```text
 gui-wm/sway

@@ -12,7 +12,7 @@ do not need:
 | `gnome` | GNOME Shell | GDM |
 | `plasma` | KDE Plasma | SDDM with a KWin greeter |
 | `sway` | Sway | greetd with tuigreet on tty2 |
-| `mangowm` | MangoWM with Waybar, swaync, and gtklock | greetd with tuigreet on tty2 |
+| `mango` | MangoWM with Waybar, swaync, and gtklock | greetd with tuigreet on tty2 |
 
 Flavor names may use lowercase letters, digits, `_`, and `-`, and must start
 with a letter or digit.
@@ -103,7 +103,7 @@ The preset file enables the display manager, for example
 
 The kernel and systemd status output stay on tty1. The first-boot account
 wizard also runs on tty1 before the login screen. greetd-based flavors must
-therefore use tty2. Copy these files from `src/sway` or `src/mangowm`:
+therefore use tty2. Copy these files from `src/sway` or `src/mango`:
 
 - `overlay/etc/greetd/config.toml` selects `vt = 2` and the tuigreet command.
 - `overlay/etc/systemd/system/greetd.service.d/tty2.conf` replaces the

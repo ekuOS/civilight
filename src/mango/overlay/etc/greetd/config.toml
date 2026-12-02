@@ -3,5 +3,5 @@ vt = 2
 switch = true
 
 [default_session]
-command = "tuigreet --greeting 'Civilight MangoWM' --cmd mango"
+command = "tuigreet --greeting 'Civilight Mango' --cmd mango"
 user = "greetd"

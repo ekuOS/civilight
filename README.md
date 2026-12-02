@@ -18,7 +18,7 @@ dart run build.dart
 ```
 
 This builds the minimal image at `out/civilight.raw`. For a desktop, use
-`--src gnome`, `--src plasma`, `--src sway`, or `--src mangowm`. Use `--output FILE.raw`
+`--src gnome`, `--src plasma`, `--src sway`, or `--src mango`. Use `--output FILE.raw`
 to choose a destination and `--packages FILE` to replace the common
 [package list](packages.conf). Run `dart run build.dart --help` for all options.
 To create your own desktop flavor, see [docs/FLAVOR.md](docs/FLAVOR.md).

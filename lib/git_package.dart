@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'commands.dart';
 import 'ebuild.dart' show renderEbuild;
+import 'log.dart';
 
 /// Files listed here are left out of a Git package. See docs/GIT_PACKAGES.md.
 const ignoreFile = '.civilightignore';
@@ -147,7 +148,7 @@ class GitPackage {
     if (!RegExp(r'^(?:[0-9a-f]{40}|[0-9a-f]{64})$').hasMatch(commit)) {
       throw BuildFailure('Could not resolve $branch in $url: $commit');
     }
-    stdout.writeln('Packaging $package from $url $branch at $commit.');
+    log.info('$package from $url $branch at $commit');
     final timestamp = int.parse(
       await capture('git', ['-C', clone, 'show', '-s', '--format=%ct', commit]),
     );

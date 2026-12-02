@@ -6,6 +6,7 @@ import 'lib/commands.dart';
 import 'lib/flavor.dart';
 import 'lib/gentoo.dart';
 import 'lib/image.dart';
+import 'lib/log.dart';
 import 'lib/workspace.dart';
 
 const usage = '''
@@ -182,10 +183,13 @@ WorkspaceDirectory=workspace
   if (!await image.exists() || await image.length() == 0) {
     throw const BuildFailure('mkosi did not produce the raw disk image.');
   }
-  await verifyBootImage(image, kernelRelease, work);
+  await log.step(
+    'Verify the boot image',
+    () => verifyBootImage(image, kernelRelease, work),
+  );
   await run('chmod', ['0600', image.path]);
   await publishImage(image, output);
-  stdout.writeln('Image written to ${output.path}');
+  log.info('Image written to ${output.path}');
 }
 
 Future<void> build(Options options) async {
@@ -236,7 +240,10 @@ Future<void> build(Options options) async {
     final local = options.values.containsKey('--stage3')
         ? options.path('--stage3')
         : null;
-    final archive = await stageArchive(work, keyring, local);
+    final archive = await log.step(
+      local == null ? 'Download and verify the stage3' : 'Verify the stage3',
+      () => stageArchive(work, keyring, local),
+    );
     final gentoo = Gentoo(
       Directory('${work.path}/root'),
       jobs,
@@ -245,7 +252,7 @@ Future<void> build(Options options) async {
           ? Directory(options.path('--portage-cache'))
           : null,
     );
-    await gentoo.unpack(archive);
+    await log.step('Unpack the stage3', () => gentoo.unpack(archive));
 
     final initrd = File('${work.path}/initrd');
     final kernelRelease = await gentoo.install(
@@ -256,45 +263,51 @@ Future<void> build(Options options) async {
       gitPackages: flavor?.gitPackages ?? const [],
     );
     await requireSpace(work.path, 2 * gib);
-    await makeDisk(work, rootSize, kernelRelease, output);
+    await log.step(
+      'Create the disk image',
+      () => makeDisk(work, rootSize, kernelRelease, output),
+    );
   });
 }
 
-Future<void> main(List<String> args) async {
+Future<void> main(List<String> args) => runScript(() async {
+  if (args.contains('--help')) {
+    stdout.write(usage);
+    return;
+  }
+  if (!Platform.isLinux || await capture('uname', ['-m']) != 'x86_64') {
+    throw const BuildFailure('An x86-64 Linux build host is required.');
+  }
+  final inside = args.isNotEmpty && args.first == '--inside-build-namespace';
+  final arguments = args.sublist(inside ? 1 : 0);
+  final clean = arguments.isNotEmpty && arguments.first == 'clean';
+  if (clean) arguments.removeAt(0);
+  final dryRun = clean && arguments.remove('--dry-run');
+  final options = Options.parse(arguments, clean: clean);
+  if (!inside) return reenterNamespaces(args);
+  if (pid != 1 || await capture('id', ['-u']) != '0') {
+    throw const BuildFailure(
+      'The build requires UID 0 and PID 1 in its private namespaces.',
+    );
+  }
+  if (clean) {
+    for (final path in {
+      options.workParent.path,
+      // Older builds placed workspaces beside the image.
+      options.output.parent.path,
+    }) {
+      await cleanWorkspaces(Directory(path), dryRun: dryRun);
+    }
+  } else {
+    await build(options);
+  }
+});
+
+/// Run this script again as root in private mount and PID namespaces. The
+/// child prints its own errors, so only its exit status is passed on.
+Future<void> reenterNamespaces(List<String> args) async {
+  final rootless = await capture('id', ['-u']) != '0';
   try {
-    if (args.contains('--help')) {
-      stdout.write(usage);
-      return;
-    }
-    if (!Platform.isLinux || await capture('uname', ['-m']) != 'x86_64') {
-      throw const BuildFailure('An x86-64 Linux build host is required.');
-    }
-    final inside = args.isNotEmpty && args.first == '--inside-build-namespace';
-    final arguments = args.sublist(inside ? 1 : 0);
-    final clean = arguments.isNotEmpty && arguments.first == 'clean';
-    if (clean) arguments.removeAt(0);
-    final dryRun = clean && arguments.remove('--dry-run');
-    final options = Options.parse(arguments, clean: clean);
-    if (inside) {
-      if (pid != 1 || await capture('id', ['-u']) != '0') {
-        throw const BuildFailure(
-          'The build requires UID 0 and PID 1 in its private namespaces.',
-        );
-      }
-      if (clean) {
-        for (final path in {
-          options.workParent.path,
-          // Older builds placed workspaces beside the image.
-          options.output.parent.path,
-        }) {
-          await cleanWorkspaces(Directory(path), dryRun: dryRun);
-        }
-      } else {
-        await build(options);
-      }
-      return;
-    }
-    final rootless = await capture('id', ['-u']) != '0';
     await run('unshare', [
       if (rootless) ...['--map-auto', '--map-root-user'],
       '--mount',
@@ -310,13 +323,7 @@ Future<void> main(List<String> args) async {
       '--inside-build-namespace',
       ...args,
     ]);
-  } on Exception catch (error) {
-    final message = error.toString();
-    stderr.writeln(
-      diskError.hasMatch(message) && error is! BuildFailure
-          ? '[ERROR] Disk space exhausted. $message'
-          : '[ERROR] $message',
-    );
-    exitCode = 1;
+  } on CommandFailure catch (failure) {
+    throw ReportedFailure(failure.exitCode);
   }
 }

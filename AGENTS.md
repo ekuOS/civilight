@@ -1,6 +1,6 @@
 # Civilight development policy
 
-- Write project scripts in Dart and invoke external commands with explicit argument lists. Keep CI-only shell commands directly in CI YAML; do not add standalone shell scripts or generate CI shell commands from Dart.
+- Write project scripts in Dart and invoke external commands with explicit argument lists. Report progress with `log.step` and `log.info` from `lib/log.dart`, and wrap each script's `main` in `runScript` so errors are printed once with the failing step. Keep CI-only shell commands directly in CI YAML; do not add standalone shell scripts or generate CI shell commands from Dart.
 - Do not commit Dockerfiles. Generate the CI builder recipe from the structured image and package definitions in `ci/builder_image.dart`.
 - Do not commit `.ebuild` files to this repository. Store each local ebuild as structured `NAME.ebuild.json` metadata and install operations, not shell source or a list of source lines. During the image build, Dart generates `.ebuild` files in the staged Portage repository, not in the checkout.
 - Make frequent, small, coherent signed commits (`git commit -S`). Keep unrelated changes in separate commits. Push each commit as part of the same task; do not leave it local unless the user asks you not to push.

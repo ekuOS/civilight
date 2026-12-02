@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'commands.dart';
+import 'log.dart';
 
 const _prefix = '.civilight-';
 const _marker = '.civilight-workspace';
@@ -58,7 +59,7 @@ Future<void> cleanWorkspaces(Directory parent, {required bool dryRun}) async {
         if (error.osError?.errorCode != 11 && error.osError?.errorCode != 13) {
           rethrow;
         }
-        stdout.writeln('Skipping active workspace ${entry.path}');
+        log.info('Skipping active workspace ${entry.path}');
         continue;
       }
       await handle.setPosition(0);
@@ -67,10 +68,10 @@ Future<void> cleanWorkspaces(Directory parent, {required bool dryRun}) async {
         continue;
       }
       if (dryRun) {
-        stdout.writeln('Would remove ${entry.path}');
+        log.info('Would remove ${entry.path}');
       } else {
         await entry.delete(recursive: true);
-        stdout.writeln('Removed ${entry.path}');
+        log.info('Removed ${entry.path}');
       }
     } on FileSystemException catch (error) {
       // Another clean may have removed this directory after it was listed.

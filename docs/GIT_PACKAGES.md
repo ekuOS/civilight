@@ -151,7 +151,7 @@ Push the change to the branch of the external repository. The next image build
 packages the branch head; no change to this repository is needed. Every build
 uses whatever the branch contains at that time, so protect the branch and
 review changes before merging them. Check the build log line
-`Packaging CATEGORY/NAME from URL BRANCH at COMMIT.` to see which commit an
+`CATEGORY/NAME from URL BRANCH at COMMIT` to see which commit an
 image contains.
 
 ## Requirements

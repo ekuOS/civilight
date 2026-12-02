@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'commands.dart';
+import 'log.dart';
 
 const _versionPattern =
     r'(\d+(?:\.\d+)*)([a-z]?)((?:_(?:alpha|beta|pre|rc|p)\d*)*)(?:-r(\d+))?';
@@ -143,7 +144,7 @@ Future<void> maintainPortageCache(
     }
   }
   final dist = await _trim(sources, distfileBudget);
-  stdout.writeln(
+  log.info(
     'Portage cache: removed $superseded superseded binpkgs; '
     'size limit evicted $binpkgs binpkg and $dist distfile entries.',
   );

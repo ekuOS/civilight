@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'commands.dart';
-import 'gentoo.dart' show readPackages;
+import 'packages.dart';
 import 'git_package.dart';
 
 /// A signed Gentoo binhost with an overlay, declared in src/NAME/binhosts.json.

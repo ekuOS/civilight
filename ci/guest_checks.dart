@@ -70,6 +70,9 @@ Future<void> verifyAdministrator(SerialConsole console, String password) =>
         RegExp(r'^root L(?: |$)', multiLine: true),
         'sudo authenticating the administrator and reporting root locked',
       );
+      // sudo-rs discards pending terminal input when it restores the
+      // terminal, so wait for the shell before typing the next command.
+      await console.expect(RegExp(r'ciadmin@civilight[^\n]*\$ '), 'the shell');
       log.info('ok  sudo accepts the password and root is locked');
     });
 
@@ -179,6 +182,14 @@ Future<void> _checkPortsAndMounts(SerialConsole console) async {
         'test -e ~/civilight-bind/from-container',
     'bind',
     'a container writes to a bind-mounted directory in the encrypted home',
+    timeout: const Duration(minutes: 3),
+  );
+  // Without the shared keyring, the stock runtime cannot use the key.
+  await console.checkStatus(
+    '! docker run --rm --runtime=runc -v ~/civilight-bind:/data '
+        'civilight-tools /usr/bin/touch /data/isolated',
+    'isolated',
+    '--runtime=runc keeps containers away from the encrypted home key',
     timeout: const Duration(minutes: 3),
   );
 }

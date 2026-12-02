@@ -48,8 +48,11 @@ launcher and the sway screen-share picker, both installed from their signed
 Gentoo binhosts. The default `/etc/mango/config.conf` binds Super+Space to
 Celer, Super+Return to foot, Super+L to gtklock, and Super+N to the
 notification center. Copy it to `~/.config/mango/config.conf` to customize
-it. Screen sharing uses xdg-desktop-portal-wlr, which runs the picker to
-choose a window or display.
+it. The MangoWM, Waybar, gtklock, and portal defaults come from
+[eku-default-config-mango](https://github.com/ekuOS/eku-default-config-mango),
+and the Sway image's appearance defaults come from
+[eku-default-config-sway](https://github.com/ekuOS/eku-default-config-sway). Screen sharing uses
+xdg-desktop-portal-wlr, which runs the picker to choose a window or display.
 
 Plasma also includes System Settings, Info Center, Bluedevil, and settings
 modules for Flatpak permissions, GTK appearance, power management, and SDDM.

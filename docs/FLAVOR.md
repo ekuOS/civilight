@@ -24,6 +24,7 @@ src/NAME/
 ├── packages.conf          # Required: Gentoo packages to add
 ├── binhosts.json          # Optional: signed third-party binhosts
 ├── keys/REPO.asc          # Public signing key for each binhost
+├── git-packages.json      # Optional: Git repositories packaged at build time
 └── overlay/               # Files copied into the guest filesystem
     └── etc/
         ├── portage/       # Portage settings applied before package installation
@@ -111,6 +112,29 @@ therefore use tty2. Copy these files from `src/sway` or `src/mango`:
 
 Start the tuigreet greeting with `Civilight` (for example,
 `--greeting 'Civilight NAME'`). The CI login check looks for this text.
+
+## Default configuration from Git repositories
+
+Keep default desktop settings, such as compositor, status bar, and
+lock-screen configuration, in a separate Git repository rather than in the
+overlay. Declare it in `git-packages.json`:
+
+```json
+[
+  {
+    "package": "app-misc/eku-default-config-sway",
+    "url": "https://github.com/ekuOS/eku-default-config-sway.git",
+    "branch": "main",
+    "description": "ekuOS default Sway appearance configuration",
+    "license": "MIT"
+  }
+]
+```
+
+The build clones the branch head, removes the files listed in the
+repository's `.civilightignore`, and installs the rest as a package. See
+[Packaging Git repositories](GIT_PACKAGES.md) for the repository layout,
+ignore syntax, versioning, and how to replace files owned by other packages.
 
 ## Signed third-party binhosts
 

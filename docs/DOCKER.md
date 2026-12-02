@@ -66,9 +66,12 @@ systemctl --user status docker
 ```
 
 Images and containers are stored in `~/.local/share/docker`, inside the
-encrypted home directory. The daemon runs only while you are signed in; to keep
-containers running after you sign out, enable lingering with
-`sudo loginctl enable-linger $USER`.
+encrypted home directory. The daemon runs only while you are signed in.
+When you sign out, systemd-homed locks the home directory and removes its key,
+so the daemon and its containers stop and cannot run until you sign in again.
+Do not enable lingering (`loginctl enable-linger`) for this purpose: the user
+manager would keep running, but Docker could not use its data in the locked
+home directory.
 
 Rootless mode has some limitations. Containers cannot bind host ports below
 1024 unless `net.ipv4.ip_unprivileged_port_start` is lowered, and `--net=host`
@@ -83,6 +86,36 @@ Accounts outside the homed UID range, such as users added later with
 `useradd`, need their own entries in `/etc/subuid` and `/etc/subgid`, for
 example with `sudo usermod --add-subuids 100000-165535 --add-subgids
 100000-165535 USER`.
+
+## Security of the encrypted home directory
+
+`KeyringMode=shared` does not weaken the encryption of data at rest:
+
+- The key never leaves the kernel. systemd-homed installs it as a `logon`
+  key, which user space cannot read, and removes it from the user keyring when
+  the home directory is locked at sign-out. A powered-off disk or a locked
+  home directory stays unreadable.
+- No other user or UID gains access. The keyring only lets the user's own
+  rootless daemon processes (rootlesskit, dockerd, containerd), which run
+  with the user's UID, use the key that the user's other processes already
+  use.
+
+What changes is that the daemon's user namespace is no longer an extra barrier
+in front of the encrypted files. Without the shared keyring, a process that
+took over the daemon could not create files in the encrypted home. The daemon
+already runs with the user's privileges, so this grants no new privileges.
+
+Two limits apply regardless of this setting:
+
+- The home directory uses an fscrypt v1 policy. Once a file has been opened
+  while the key is present, any process whose file permissions allow it can
+  read that file until the home directory is locked.
+- Files you bind-mount into a container (`-v ~/project:/src`) are available
+  to that container like any other bind mount.
+
+Keeping Docker's data in the encrypted home is preferable to the alternative
+of a per-user data directory under `/var/lib`, which would store images,
+containers, and volumes unencrypted.
 
 ## CI verification
 

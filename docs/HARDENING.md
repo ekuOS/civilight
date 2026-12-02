@@ -11,10 +11,16 @@ any package:
   for `llvm-core/clang-common`, which installs clang's default options in
   `/etc/clang`.
 
-The build rebuilds `clang-common` with these flags together with systemd and
-the other base packages, then `checkHardening` in
-[`lib/gentoo.dart`](../lib/gentoo.dart) stops the build if the hardened
-defaults are missing.
+Before building any package from source, `hardenClangDefaults` in
+[`lib/gentoo.dart`](../lib/gentoo.dart) rebuilds the `clang-common` version
+already installed in the stage3 with these USE flags. The package contains
+only clang's configuration files, and its dependencies are the stage3's
+toolchain of the same LLVM version, so it is rebuilt with `--nodeps` and never
+pulls in another LLVM. `civilight-llvm` may mask that version, so the build
+unmasks exactly the installed version only while rebuilding it. Letting
+Portage choose a visible version instead would downgrade `clang-common` and
+build a second LLVM toolchain from source. `checkHardening` then stops the
+build if the hardened defaults are missing.
 
 ## Flags
 

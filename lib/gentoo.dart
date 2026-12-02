@@ -215,6 +215,40 @@ auto-sync = no
     await inside(['ld.lld', '--version']);
   }
 
+  /// Rebuild the stage3's own clang-common with package.use/clang. It only
+  /// installs clang's configuration files, and its dependencies are the
+  /// stage3 toolchain of the same LLVM version, so --nodeps cannot pull in
+  /// a different LLVM. civilight-llvm may mask that version, so unmask the
+  /// installed version only while rebuilding it. See docs/HARDENING.md.
+  Future<void> hardenClangDefaults() async {
+    final installed = await capture('chroot', [
+      root.path,
+      '/usr/bin/portageq',
+      'best_version',
+      '/',
+      'llvm-core/clang-common',
+    ]);
+    if (!RegExp(r'^llvm-core/clang-common-[0-9][\w.-]*$').hasMatch(installed)) {
+      throw BuildFailure('Unexpected installed clang-common: $installed');
+    }
+    const unmask = '/etc/portage/package.unmask/civilight-clang-common';
+    await write(unmask, '=$installed\n');
+    try {
+      await inside([
+        'emerge',
+        '--color=n',
+        '--oneshot',
+        '--nodeps',
+        '--getbinpkg=n',
+        '--usepkg=n',
+        '=$installed',
+      ]);
+    } finally {
+      await File(at(unmask)).delete();
+    }
+    await checkHardening();
+  }
+
   /// Confirm that clang-common installed the hardened defaults before any
   /// package is built from source with them.
   Future<void> checkHardening() async {
@@ -232,7 +266,8 @@ auto-sync = no
     ]);
     await inside([
       'grep',
-      '-qx',
+      '-qxF',
+      '-e',
       '-Xarch_host -fcf-protection=full',
       '/etc/clang/gentoo-cet.cfg',
     ]);
@@ -809,6 +844,7 @@ EXTRAVERSION =
       ]);
       await inside(['test', '-x', '/usr/bin/microvisor-rules']);
       await checkToolchain();
+      await hardenClangDefaults();
       await inside([
         targetKernel,
         ...cacheEnvironment,
@@ -828,9 +864,7 @@ EXTRAVERSION =
         'sys-apps/apparmor-utils',
         'sec-policy/apparmor-profiles',
         'sys-fs/e2fsprogs',
-        'llvm-core/clang-common',
       ]);
-      await checkHardening();
       await installRustUtilities(targetKernel);
       if (overlay != null) {
         await applyOverlay(

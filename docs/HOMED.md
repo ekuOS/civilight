@@ -37,7 +37,9 @@ always compiles pambase instead of reusing a cached binary package, and stops
 if `system-login` lacks `pam_keyinit`.
 
 The rootless Docker service also sets `KeyringMode=shared` because its daemon
-runs in a user namespace; see [DOCKER.md](DOCKER.md).
+runs in a user namespace, and its default runtime keeps that keyring in
+containers so they can write to bind mounts of the home directory; see
+[DOCKER.md](DOCKER.md).
 
 ## What remains protected
 

@@ -182,7 +182,7 @@ KeyringMode=shared
 # Point the docker CLI at this daemon without relying on DOCKER_HOST.
 ExecStartPre=-/usr/bin/docker context create rootless --description "Rootless Docker" --docker host=unix://%t/docker.sock
 ExecStartPre=/usr/bin/docker context use rootless
-ExecStart=/usr/bin/dockerd-rootless.sh
+ExecStart=/usr/bin/dockerd-rootless.sh --config-file=/etc/docker/rootless-daemon.json
 ExecReload=/bin/kill -s HUP \$MAINPID
 TimeoutSec=0
 RestartSec=2
@@ -196,6 +196,26 @@ KillMode=mixed
 
 [Install]
 WantedBy=default.target
+''');
+    // runc normally gives each container an empty session keyring, so
+    // containers could not create files in bind mounts of the encrypted
+    // home. NoNewKeyring makes them inherit the daemon's keyring instead;
+    // `docker run --runtime=runc` keeps the stock isolation. See
+    // docs/DOCKER.md.
+    await write('/etc/docker/rootless-daemon.json', '''
+{
+  "exec-opts": ["native.cgroupdriver=systemd"],
+  "default-runtime": "runc-keyring",
+  "runtimes": {
+    "runc-keyring": {
+      "runtimeType": "io.containerd.runc.v2",
+      "options": {
+        "SystemdCgroup": true,
+        "NoNewKeyring": true
+      }
+    }
+  }
+}
 ''');
     await write('/etc/systemd/user-preset/00-civilight-docker.preset', '''
 enable docker.service

@@ -38,6 +38,14 @@ When a flavor installs `app-containers/docker`, `configureRootlessDocker` in
   service uses `KeyringMode=shared`, which gives it a session keyring linked
   to the original user keyring. The namespace inherits that session keyring,
   so Docker's data stays in the encrypted home.
+- **Lets containers use bind mounts of the encrypted home.** runc normally
+  gives every container a new, empty session keyring, so a container could
+  not create files in a bind-mounted directory such as `-v ~/project:/src`.
+  `/etc/docker/rootless-daemon.json`, which the service passes with
+  `--config-file`, makes the `runc-keyring` runtime the default. It sets
+  runc's `NoNewKeyring` option, so containers keep the daemon's session
+  keyring. The file also selects the systemd cgroup driver for both the
+  daemon and the runtime.
 - **Selects iptables-nft.** The daemon programs NAT for its bridge networks
   with `iptables` inside its network namespace. The ekuOS kernel provides
   nf_tables with xtables compatibility, but not the legacy iptables tables or
@@ -83,6 +91,20 @@ uses the daemon's network namespace rather than the host's. See the
 [Docker rootless mode documentation](https://docs.docker.com/engine/security/rootless/)
 for details.
 
+To run a container without access to your keyring, use the stock runtime:
+`docker run --runtime=runc ...`. It cannot create files in bind mounts of the
+encrypted home.
+
+To change daemon settings, copy `/etc/docker/rootless-daemon.json` to
+`~/.config/docker/daemon.json`, edit it, and point the service at it with
+`systemctl --user edit docker`:
+
+```ini
+[Service]
+ExecStart=
+ExecStart=/usr/bin/dockerd-rootless.sh --config-file=%h/.config/docker/daemon.json
+```
+
 The service selects the `rootless` context each time it starts. To use another
 daemon, pass `--context` or set `DOCKER_HOST` or `DOCKER_CONTEXT`.
 
@@ -93,29 +115,30 @@ example with `sudo usermod --add-subuids 100000-165535 --add-subgids
 
 ## Security of the encrypted home directory
 
-`KeyringMode=shared` does not weaken the encryption of data at rest:
+The shared keyrings do not weaken the encryption of data at rest:
 
 - The key never leaves the kernel. systemd-homed installs it as a `logon`
   key, which user space cannot read, and removes it from the user keyring when
   the home directory is locked at sign-out. A powered-off disk or a locked
   home directory stays unreadable.
-- No other user or UID gains access. The keyring only lets the user's own
-  rootless daemon processes (rootlesskit, dockerd, containerd), which run
-  with the user's UID, use the key that the user's other processes already
-  use.
+- No other user or UID gains access. The daemon and containers run with the
+  user's UID, mapped into a user namespace.
 
-What changes is that the daemon's user namespace is no longer an extra barrier
-in front of the encrypted files. Without the shared keyring, a process that
-took over the daemon could not create files in the encrypted home. The daemon
-already runs with the user's privileges, so this grants no new privileges.
+Sharing the keyring with containers does change what code inside a container
+can do:
 
-Two limits apply regardless of this setting:
+- Containers can use the fscrypt key, so they can create files in any
+  bind-mounted directory of the encrypted home, like other processes of the
+  user. They still see only the directories you mount.
+- Containers can reach the other keys in the user's keyrings. Keys of the
+  `logon` type, such as the fscrypt key, cannot be read, but keys of readable
+  types, such as `user` keys that some programs store there, can be read and
+  modified by code in a container. Run untrusted images with
+  `--runtime=runc` if your keyring holds such keys.
 
-- The home directory uses an fscrypt v1 policy. Once a file has been opened
-  while the key is present, any process whose file permissions allow it can
-  read that file until the home directory is locked.
-- Files you bind-mount into a container (`-v ~/project:/src`) are available
-  to that container like any other bind mount.
+The home directory uses an fscrypt v1 policy. Once a file has been opened
+while the key is present, any process whose file permissions allow it can
+read that file until the home directory is locked.
 
 Keeping Docker's data in the encrypted home is preferable to the alternative
 of a per-user data directory under `/var/lib`, which would store images,
@@ -135,7 +158,7 @@ in the first-boot wizard and checks that:
 - a port published with `-p 127.0.0.1:18080:8080` accepts TCP connections on
   the host;
 - a container can create a file in a bind-mounted directory of the encrypted
-  home directory.
+  home directory, and a container started with `--runtime=runc` cannot.
 
 The image stays offline during the check, so no image is pulled from a
 registry. The test images are made from guest files: the static

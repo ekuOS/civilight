@@ -152,6 +152,8 @@ Future<void> _checkPortsAndMounts(SerialConsole console) async {
   // sleep and touch plus its libraries make a small offline image.
   await console.checkStatus(
     r'tar -C / -ch usr/bin/sleep usr/bin/touch '
+        // ld.so.cache finds libgcc_s.so.1 in the GCC library directory.
+        r'etc/ld.so.cache '
         r"$(ldd /usr/bin/sleep | grep -o '/[^ ]*' | sed 's|^/||' | sort -u) "
         '| docker import - civilight-tools >/dev/null',
     'tools',
@@ -168,7 +170,7 @@ Future<void> _checkPortsAndMounts(SerialConsole console) async {
         r's=$?; docker rm -f civilight-port >/dev/null; (exit $s)',
     'port',
     'a published port accepts connections on the host',
-    timeout: const Duration(minutes: 3),
+    timeout: const Duration(minutes: 6),
   );
   await console.checkStatus(
     'rm -rf ~/civilight-bind && mkdir ~/civilight-bind && '

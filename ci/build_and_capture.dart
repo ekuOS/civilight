@@ -131,6 +131,7 @@ Future<void> inside(
       Directory(artifacts),
       loginScreen: loginScreen,
       captureSetup: true,
+      checkDocker: flavor != null,
     );
   } finally {
     stdout.writeln('QEMU login verification elapsed: ${boot.elapsed}');

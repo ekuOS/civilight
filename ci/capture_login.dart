@@ -124,8 +124,9 @@ String testPassword() {
 Future<void> verifyAdministrator(
   String socketPath,
   File transcript,
-  String password,
-) async {
+  String password, {
+  bool checkDocker = false,
+}) async {
   final console = await Socket.connect(
     InternetAddress(socketPath, type: InternetAddressType.unix),
     0,
@@ -134,9 +135,13 @@ Future<void> verifyAdministrator(
   // it can accept input without blocking guest output.
   final output = console.listen((_) {});
   var consumed = 0;
-  Future<void> expect(RegExp pattern, String description) async {
+  Future<String> expect(
+    RegExp pattern,
+    String description, {
+    Duration timeout = const Duration(seconds: 60),
+  }) async {
     final watch = Stopwatch()..start();
-    while (watch.elapsed < const Duration(seconds: 60)) {
+    while (watch.elapsed < timeout) {
       if (await transcript.exists()) {
         final text = utf8
             .decode(await transcript.readAsBytes(), allowMalformed: true)
@@ -150,7 +155,7 @@ Future<void> verifyAdministrator(
         final match = pattern.allMatches(text, consumed).firstOrNull;
         if (match != null) {
           consumed = match.end;
-          return;
+          return match[0]!;
         }
       }
       await Future<void>.delayed(const Duration(milliseconds: 250));
@@ -199,10 +204,94 @@ Future<void> verifyAdministrator(
     stdout.writeln(
       'Verified administrator login, password-authenticated sudo, and locked root.',
     );
+    if (checkDocker) await verifyRootlessDocker(console, expect);
   } finally {
     console.destroy();
     await output.cancel();
   }
+}
+
+typedef Expect = Future<String> Function(
+  RegExp pattern,
+  String description, {
+  Duration timeout,
+});
+
+/// Check that the root daemons are masked and that the logged-in user's
+/// rootless Docker daemon runs a container on its default bridge network.
+Future<void> verifyRootlessDocker(Socket console, Expect expect) async {
+  console.write(
+    r'echo masks=$(systemctl is-enabled docker.service docker.socket '
+    r"containerd.service | tr '\n' ' ')"
+    '\n',
+  );
+  await expect(
+    RegExp(r'^masks=masked masked masked', multiLine: true),
+    'masked root Docker and containerd units',
+  );
+  console.write(
+    r"echo root-daemons=$(pgrep -c -u root -x 'dockerd|containerd')"
+    '\n',
+  );
+  await expect(
+    RegExp(r'^root-daemons=0$', multiLine: true),
+    'no Docker or containerd process running as root',
+  );
+  console.write(
+    r"timeout 600 sh -c 'until docker info >/dev/null 2>&1; do sleep 3; done'; "
+    r'echo docker-ready=$?'
+    '\n',
+  );
+  try {
+    await expect(
+      RegExp(r'^docker-ready=0$', multiLine: true),
+      'the rootless Docker daemon',
+      timeout: const Duration(minutes: 11),
+    );
+    console.write(
+      "docker info --format 'driver={{.Driver}} "
+      "security={{join .SecurityOptions \",\"}}'\n",
+    );
+    final info = await expect(
+      RegExp(r'^driver=\S+ security=\S*rootless\S*$', multiLine: true),
+      'Docker reporting rootless mode',
+    );
+    stdout.writeln('Rootless Docker: $info');
+    console.write(
+      'tar -C /usr/bin -ch docker-init | docker import - civilight-check '
+      '>/dev/null && docker run --rm civilight-check /docker-init --version; '
+      r'echo run=$?'
+      '\n',
+    );
+    await expect(
+      RegExp(r'^tini version', multiLine: true),
+      'a container started by rootless Docker',
+      timeout: const Duration(minutes: 5),
+    );
+    await expect(
+      RegExp(r'^run=0$', multiLine: true),
+      'the container exiting successfully',
+    );
+  } on BuildFailure {
+    // Leave the daemon's status and log in serial.log for diagnosis.
+    console.write(
+      'systemctl --user --no-pager -l status docker.service; '
+      'journalctl --user --no-pager -u docker.service | tail -n 60; '
+      'echo diagnostics-done\n',
+    );
+    try {
+      await expect(
+        RegExp(r'^diagnostics-done$', multiLine: true),
+        'Docker diagnostics',
+      );
+    } on BuildFailure {
+      // Report the original failure.
+    }
+    rethrow;
+  }
+  stdout.writeln(
+    'Verified masked root daemons and a container run by rootless Docker.',
+  );
 }
 
 /// Wayland greeters need a GL-capable virtio device. Probe a headless EGL
@@ -247,6 +336,7 @@ Future<void> captureLogin(
   Directory artifacts, {
   LoginScreen loginScreen = LoginScreen.console,
   bool captureSetup = false,
+  bool checkDocker = false,
 }) async {
   await artifacts.create(recursive: true);
   final graphical =
@@ -431,7 +521,12 @@ Future<void> captureLogin(
                 'Captured the guest login screen: ${screenshot.path}',
               );
               if (password != null) {
-                await verifyAdministrator(serialSocket, serial, password);
+                await verifyAdministrator(
+                  serialSocket,
+                  serial,
+                  password,
+                  checkDocker: checkDocker,
+                );
               }
               return;
             }

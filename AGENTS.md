@@ -139,9 +139,12 @@ subordinate IDs for the systemd-homed UID range, and enables a per-user
 `docker.service`. CI checks a container run by the first-boot user. See
 [docs/DOCKER.md](docs/DOCKER.md).
 All images run `systemd-homed-firstboot.service` on tty1 before the login
-screen and default to fscrypt-backed homes. The wizard adds the first user
-to `wheel`; its sudo-rs policy requires that user's password. Root is locked
-at build time. The wizard repeats until an administrator has been created.
+screen and default to fscrypt-backed homes. Sessions reach the fscrypt key
+in the user keyring through `pam_keyinit` (a pambase patch) and user
+services through `KeyringMode=shared` on `user@.service`; see
+[docs/HOMED.md](docs/HOMED.md). The wizard adds the first user to `wheel`;
+its sudo-rs policy requires that user's password. Root is locked at build
+time. The wizard repeats until an administrator has been created.
 
 When adding a flavor, also add its login-screen check to
 [ci/capture_login.dart](ci/capture_login.dart).

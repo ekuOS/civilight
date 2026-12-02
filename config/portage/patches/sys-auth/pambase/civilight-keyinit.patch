@@ -1,0 +1,17 @@
+Link the user keyring into login sessions so that sessions can use the
+fscrypt key systemd-homed stores there. See docs/HOMED.md.
+
+--- a/templates/system-login.tpl
++++ b/templates/system-login.tpl
+@@ -10,6 +10,11 @@
+ account		include		system-auth
+ 
+ password	include		system-auth
++{% if homed %}
++# systemd-homed keeps the fscrypt key for an encrypted home in the user
++# keyring. Link it into the session keyring so the session can use the key.
++session		optional	pam_keyinit.so force revoke
++{% endif %}
+ session		optional	pam_loginuid.so
+ {% if selinux %}
+ session		required	pam_selinux.so close

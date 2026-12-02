@@ -69,6 +69,17 @@ ExecStartPost=/usr/bin/touch /var/lib/civilight-admin-configured
 [Home]
 DefaultStorage=fscrypt
 ''');
+    // systemd-homed keeps the fscrypt key in the user keyring. Link it into
+    // the user manager's session keyring so user services, which inherit
+    // that keyring, can create files in the home directory. Login sessions
+    // get the same link from pam_keyinit; see docs/HOMED.md.
+    await write(
+      '/etc/systemd/system/user@.service.d/civilight-keyring.conf',
+      '''
+[Service]
+KeyringMode=shared
+''',
+    );
   }
 
   Future<void> configureDesktopServices() async {
@@ -150,6 +161,7 @@ NotifyAccess=all
 # systemd-homed keeps the fscrypt key for the home directory in the user
 # keyring, which a new user namespace cannot see. A session keyring linked to
 # it is inherited by rootlesskit's namespace, so dockerd can write ~/.local.
+# user@.service already provides one; keep it explicit for this service.
 KeyringMode=shared
 # Point the docker CLI at this daemon without relying on DOCKER_HOST.
 ExecStartPre=-/usr/bin/docker context create rootless --description "Rootless Docker" --docker host=unix://%t/docker.sock

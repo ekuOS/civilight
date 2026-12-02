@@ -172,6 +172,7 @@ class Gentoo {
           'package.env/civilight',
           'env/apparmor-libstdcxx.conf',
           'env/civilight-pambase.conf',
+          'patches/sys-auth/pambase/civilight-keyinit.patch',
           if (desktop) ...[
             'package.use/civilight-desktop',
             'package.accept_keywords/civilight-docker',
@@ -196,6 +197,10 @@ class Gentoo {
             '--getbinpkg=n',
             ...localBinpkgs,
             '--exclude=$binaryOnlyPackages',
+            // Apply the pambase patch even if the installed version matches; cached
+            // binpkgs may predate it. pambase builds in seconds.
+            '--usepkg-exclude=sys-auth/pambase',
+            '--reinstall-atoms=sys-auth/pambase',
             '--update',
             '--newuse',
             '--oneshot',
@@ -282,6 +287,8 @@ class Gentoo {
       'pam_systemd_home[.]so',
       '/etc/pam.d/system-auth',
     ]);
+    // Without it, sessions cannot create files in an fscrypt home.
+    await inside(['grep', '-q', 'pam_keyinit[.]so', '/etc/pam.d/system-login']);
     if (!await exists(systemdBootBinary) ||
         !await exists('/usr/lib/systemd/systemd')) {
       throw const BuildFailure(

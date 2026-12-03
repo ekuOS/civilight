@@ -234,7 +234,11 @@ Future<void> _printDockerDiagnostics(SerialConsole console) async {
     "| grep -v '^+' | tail -n 80; "
     // The earlier sudo check leaves cached credentials on this console.
     'sudo -n journalctl --no-pager -b -o short-monotonic -k '
-    "-g 'apparmor=\"DENIED\"|denied' | tail -n 20; "
+    "-g 'apparmor=\"DENIED\"|denied|oom|Killed process|segfault' "
+    '| tail -n 20; '
+    // Show who stopped the daemon if it was killed rather than failing.
+    'sudo -n journalctl --no-pager -b -o short-monotonic '
+    "-g 'docker|containerd|rootlesskit|oom' -p warning | tail -n 20; "
     'echo diagnostics-done',
   );
   try {

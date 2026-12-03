@@ -124,6 +124,7 @@ Future<void> verifyRootlessDocker(SerialConsole console) =>
         );
         await _checkBuild(console);
         await _checkPortsAndMounts(console);
+        await _checkKeyringAccess(console);
       } on BuildFailure {
         await _printDockerDiagnostics(console);
         rethrow;
@@ -190,6 +191,36 @@ Future<void> _checkPortsAndMounts(SerialConsole console) async {
         'civilight-tools /usr/bin/touch /data/isolated',
     'isolated',
     '--runtime=runc keeps containers away from the encrypted home key',
+    timeout: const Duration(minutes: 3),
+  );
+}
+
+/// Containers inherit the user's keyring (NoNewKeyring), but Docker's default
+/// seccomp profile blocks the keyctl, add_key, and request_key system calls.
+/// Check that boundary, and check with seccomp disabled that the homed key is
+/// really reachable, so the first check cannot pass for the wrong reason.
+/// See docs/DOCKER.md.
+Future<void> _checkKeyringAccess(SerialConsole console) async {
+  await console.checkStatus(
+    r'k=$(command -v keyctl) && tar -C / -ch "${k#/}" etc/ld.so.cache '
+        r'''$(ldd "$k" | grep -o '/[^ ]*' | sed 's|^/||' | sort -u) '''
+        '| docker import - civilight-keyctl >/dev/null',
+    'keyctl-image',
+    'an image with keyctl can be imported',
+    timeout: const Duration(minutes: 3),
+  );
+  await console.checkStatus(
+    r'out=$(docker run --rm civilight-keyctl keyctl show @s 2>&1); s=$?; '
+        r'[ $s -ne 0 ] && echo "$out" | grep -q "Operation not permitted"',
+    'keyctl-denied',
+    'seccomp stops containers from using the keyring API',
+    timeout: const Duration(minutes: 3),
+  );
+  await console.checkStatus(
+    'docker run --rm --security-opt seccomp=unconfined civilight-keyctl '
+        "keyctl show @s | grep -q 'logon: fscrypt:'",
+    'keyctl-unconfined',
+    'without seccomp, a container can see the homed key',
     timeout: const Duration(minutes: 3),
   );
 }

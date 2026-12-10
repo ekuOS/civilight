@@ -49,10 +49,13 @@ src_install() {''')
     output.writeln('\tdobin "\${target_dir}/"${quote(binary)}');
   }
   for (final entry in (install['files'] as Map<String, dynamic>).entries) {
-    output.writeln('\tinsinto ${quote(entry.key)}');
-    for (final path in (entry.value as List<dynamic>).cast<String>()) {
-      output.writeln('\tdoins ${quote(path)}');
-    }
+    final destination = entry.key;
+    final slash = destination.lastIndexOf('/');
+    output.writeln('\tinsinto ${quote(destination.substring(0, slash))}');
+    output.writeln(
+      '\tnewins ${quote(entry.value as String)} '
+      '${quote(destination.substring(slash + 1))}',
+    );
   }
   return (output..writeln('}')).toString();
 }

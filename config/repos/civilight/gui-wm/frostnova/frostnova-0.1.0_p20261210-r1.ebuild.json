@@ -23,18 +23,14 @@
   "install": {
     "binaries": ["frostnova", "frostnova-files", "frostnova-terminal"],
     "files": {
-      "/usr/share/wayland-sessions": ["data/wayland-sessions/frostnova.desktop"],
-      "/usr/share/applications": [
-        "data/applications/me.nexryai.frostnova.Files.desktop",
-        "data/applications/me.nexryai.frostnova.Terminal.desktop"
-      ],
-      "/usr/share/icons/hicolor/scalable/apps": [
-        "data/icons/hicolor/scalable/apps/me.nexryai.frostnova.Files.svg",
-        "data/icons/hicolor/scalable/apps/me.nexryai.frostnova.Terminal.svg"
-      ],
-      "/usr/share/xdg-desktop-portal": ["data/xdg-desktop-portal/FrostNova-portals.conf"],
-      "/etc/xdg/xdg-desktop-portal-wlr": ["data/xdg-desktop-portal-wlr/FrostNova"],
-      "/etc/pam.d": ["data/pam.d/frostnova"]
+      "/usr/share/wayland-sessions/frostnova.desktop": "data/wayland-sessions/frostnova.desktop",
+      "/usr/share/applications/me.nexryai.frostnova.Files.desktop": "data/applications/me.nexryai.frostnova.Files.desktop",
+      "/usr/share/applications/me.nexryai.frostnova.Terminal.desktop": "data/applications/me.nexryai.frostnova.Terminal.desktop",
+      "/usr/share/icons/hicolor/scalable/apps/me.nexryai.frostnova.Files.svg": "data/icons/hicolor/scalable/apps/me.nexryai.frostnova.Files.svg",
+      "/usr/share/icons/hicolor/scalable/apps/me.nexryai.frostnova.Terminal.svg": "data/icons/hicolor/scalable/apps/me.nexryai.frostnova.Terminal.svg",
+      "/usr/share/xdg-desktop-portal/frostnova-portals.conf": "data/xdg-desktop-portal/FrostNova-portals.conf",
+      "/etc/xdg/xdg-desktop-portal-wlr/FrostNova": "data/xdg-desktop-portal-wlr/FrostNova",
+      "/etc/pam.d/frostnova": "data/pam.d/frostnova"
     }
   }
 }

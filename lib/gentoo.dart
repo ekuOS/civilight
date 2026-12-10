@@ -159,6 +159,12 @@ class Gentoo {
     List<GitPackage> gitPackages = const [],
   }) async {
     final desktop = overlay != null;
+    final localPackages = packages
+        .where((atom) => atom.endsWith('::civilight'))
+        .toList();
+    final otherPackages = packages
+        .where((atom) => !atom.endsWith('::civilight'))
+        .toList();
     late String release;
     await withMounts(() async {
       await log.step('Configure Portage', () async {
@@ -226,10 +232,14 @@ class Gentoo {
           at: '/etc/portage',
         );
       }
-      if (packages.isNotEmpty || desktop) {
+      if (otherPackages.isNotEmpty || desktop) {
         await log.step(
-          'Install ${packages.length} listed packages',
-          () => installListedPackages(packages, targetKernel, desktop: desktop),
+          'Install ${otherPackages.length} listed packages',
+          () => installListedPackages(
+            otherPackages,
+            targetKernel,
+            desktop: desktop,
+          ),
         );
       }
       if (binhosts.isNotEmpty) {
@@ -238,8 +248,20 @@ class Gentoo {
           () => installFlavorBinhosts(binhosts),
         );
       }
-      await Directory(at(kernelConfig)).delete(recursive: true);
       await log.step('Install Civilight packages', installCivilightPackages);
+      if (localPackages.isNotEmpty) {
+        await log.step('Install local flavor packages', () async {
+          if (localPackages.contains('gui-wm/frostnova::civilight')) {
+            await prepareFrostnovaSource();
+          }
+          await installListedPackages(
+            localPackages,
+            targetKernel,
+            desktop: desktop,
+          );
+        });
+      }
+      await Directory(at(kernelConfig)).delete(recursive: true);
       if (gitPackages.isNotEmpty) {
         await log.step(
           'Install packages from Git repositories',

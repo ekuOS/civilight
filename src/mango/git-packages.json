@@ -1,9 +1,0 @@
-[
-  {
-    "package": "app-misc/eku-default-config-mango",
-    "url": "https://github.com/ekuOS/eku-default-config-mango.git",
-    "branch": "main",
-    "description": "ekuOS default MangoWM, Waybar, gtklock, and portal configuration",
-    "license": "MIT"
-  }
-]

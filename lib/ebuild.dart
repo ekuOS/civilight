@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'commands.dart';
+import 'cargo_ebuild.dart';
 import 'libressl_ebuild.dart';
 
 String renderEbuild(Object? data) {
@@ -176,14 +177,18 @@ Future<void> materializeEbuilds(Directory repository, Directory gentoo) async {
     final String ebuild;
     try {
       final data = jsonDecode(await source.readAsString());
-      ebuild = data is Map<String, dynamic> && data.containsKey('upstream')
-          ? await renderLibreSslEbuild(
-              source,
-              gentoo,
-              data,
-              jsonDecode(await libressl.readAsString()),
-            )
-          : renderEbuild(data);
+      ebuild = switch (data) {
+        final Map<String, dynamic> recipe when recipe.containsKey('upstream') =>
+          await renderLibreSslEbuild(
+            source,
+            gentoo,
+            recipe,
+            jsonDecode(await libressl.readAsString()),
+          ),
+        final Map<String, dynamic> recipe when recipe.containsKey('cargo') =>
+          await renderCargoEbuild(source, recipe),
+        _ => renderEbuild(data),
+      };
     } on FormatException catch (error) {
       throw BuildFailure(
         'Invalid ebuild source ${source.path}: ${error.message}',

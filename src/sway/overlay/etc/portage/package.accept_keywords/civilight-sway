@@ -1,5 +1,0 @@
-# Last-resort Unicode coverage, including the supplementary planes.
-media-fonts/unifont ~amd64
-
-# Screen sharing backend for the screen-share picker.
-gui-libs/xdg-desktop-portal-wlr ~amd64

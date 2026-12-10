@@ -43,6 +43,7 @@ Future<void> main(List<String> args) async {
                   'gui.png'
                 else
                   'login.png',
+                if (flavor['src'] == 'frostnova') 'desktop.png',
                 'serial.log',
                 'last-screen.png',
                 'screen.txt',

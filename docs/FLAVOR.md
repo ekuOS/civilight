@@ -11,8 +11,7 @@ do not need:
 |---|---|---|
 | `gnome` | GNOME Shell | GDM |
 | `plasma` | KDE Plasma | SDDM with a KWin greeter |
-| `sway` | Sway | greetd with tuigreet on tty2 |
-| `mango` | MangoWM with Waybar, swaync, and gtklock | greetd with tuigreet on tty2 |
+| `frostnova` | FrostNova on Mir | greetd with tuigreet on tty2 |
 
 Flavor names may use lowercase letters, digits, `_`, and `-`, and must start
 with a letter or digit.
@@ -43,8 +42,8 @@ desktop flavors also list, such as fonts, PipeWire, BlueZ, Flatpak,
 Firefox, and the rootless Docker packages described in [DOCKER.md](DOCKER.md). Flavors do not share package lists.
 
 ```text
-gui-wm/sway
-gui-terms/foot
+gui-wm/frostnova::civilight
+gui-apps/waypipe
 media-fonts/noto
 ```
 
@@ -55,12 +54,29 @@ use the `::guru` suffix. The build imports only the listed packages from a
 pinned GURU snapshot, so also list any GURU dependencies:
 
 ```text
-gui-wm/mangowm::guru
-gui-libs/scenefx::guru
+gui-libs/mir::guru
 ```
 
 The snapshot revision and checksum are set in `installGuruPackages` in
-[`lib/gentoo.dart`](../lib/gentoo.dart).
+[`lib/gentoo_packages.dart`](../lib/gentoo_packages.dart).
+
+### FrostNova source
+
+Civilight builds FrostNova and its bundled apps from a pinned commit of
+[`nexryai/frostnova`](https://gitlab.nexryai.me/nexryai/frostnova). The
+local ebuild metadata specifies the commit, and its Portage Manifest covers
+the archive and the crates in `Cargo.lock`. Cargo builds offline.
+
+If Cloudflare Access protects the GitLab archive endpoint, use the GitLab
+API reverse proxy on the build host:
+
+```sh
+CIVILIGHT_GITLAB_API_URL=http://127.0.0.1:8081/api/v4 \
+  dart run build.dart --src frostnova
+```
+
+GitLab CI uses `CI_API_V4_URL` by default. Set `CIVILIGHT_GITLAB_API_URL`
+on the runner job if it needs a different API endpoint.
 
 ### Portage settings
 
@@ -104,7 +120,7 @@ The preset file enables the display manager, for example
 
 The kernel and systemd status output stay on tty1. The first-boot account
 wizard also runs on tty1 before the login screen. greetd-based flavors must
-therefore use tty2. Copy these files from `src/sway` or `src/mango`:
+therefore use tty2. Copy these files from `src/frostnova`:
 
 - `overlay/etc/greetd/config.toml` selects `vt = 2` and the tuigreet command.
 - `overlay/etc/systemd/system/greetd.service.d/tty2.conf` replaces the
@@ -122,10 +138,10 @@ overlay. Declare it in `git-packages.json`:
 ```json
 [
   {
-    "package": "app-misc/eku-default-config-sway",
-    "url": "https://github.com/ekuOS/eku-default-config-sway.git",
+    "package": "app-misc/eku-default-desktop-config",
+    "url": "https://example.org/eku-default-desktop-config.git",
     "branch": "main",
-    "description": "ekuOS default Sway appearance configuration",
+    "description": "ekuOS default desktop appearance",
     "license": "MIT"
   }
 ]

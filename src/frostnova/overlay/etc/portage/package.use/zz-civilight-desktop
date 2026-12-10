@@ -1,0 +1,5 @@
+*/* X wayland opengl dbus jpeg png policykit
+media-libs/freetype harfbuzz
+media-libs/mesa gbm llvm video_cards_virgl
+dev-libs/glib introspection
+media-libs/libcanberra alsa

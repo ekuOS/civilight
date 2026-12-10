@@ -1,0 +1,3 @@
+gui-libs/mir::guru ~amd64
+gui-libs/xdg-desktop-portal-wlr ~amd64
+media-fonts/unifont ~amd64

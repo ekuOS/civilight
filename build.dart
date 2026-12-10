@@ -19,7 +19,7 @@ Build a Gentoo AMD64 UEFI disk image with mkosi.
   --stage3 FILE            Use a Gentoo stage3 with a detached FILE.asc signature
                            (default: latest signed LLVM/systemd multilib stage3)
   --packages FILE          Package list (default: packages.conf beside build.dart)
-  --src NAME               Add src/NAME/packages.conf and overlay (e.g. sway)
+  --src NAME               Add src/NAME/packages.conf and overlay (e.g. frostnova)
   --output FILE            New raw image (default: out/civilight.raw)
   --temp-dir DIR           Parent for build workspaces (default: /var/tmp)
   --root-size-gib N        Minimum ext4 root partition size (default: 8)

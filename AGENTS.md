@@ -122,14 +122,13 @@ optional non-free `licenses`. Store the matching public key as
 `src/NAME/keys/REPO.asc`. The build verifies the signed `SHA256SUMS` and
 overlay, then installs those packages from GPKGs only, after the rest of the
 flavor. List their runtime dependencies in `packages.conf`.
-Keep default desktop and theme settings in external Git repositories such as
-`ekuOS/eku-default-config-sway` and `ekuOS/eku-default-config-mango`, not in
-the overlay. `src/NAME/git-packages.json` packages the head of each listed
+Keep default desktop and theme settings in external Git repositories.
+`src/NAME/git-packages.json` packages the head of each listed
 branch, minus the files in its `.civilightignore`, into the staged
 `civilight` repository. See [docs/GIT_PACKAGES.md](docs/GIT_PACKAGES.md).
 
-GNOME uses GDM; Plasma uses SDDM with a KWin greeter. Both use Wayland. Sway
-and MangoWM use greetd with tuigreet. Their `overlay/etc/greetd/config.toml`
+GNOME uses GDM; Plasma uses SDDM with a KWin greeter. Both use Wayland.
+FrostNova uses Mir and greetd with tuigreet. Its `overlay/etc/greetd/config.toml`
 selects tty2, and `overlay/etc/systemd/system/greetd.service.d/tty2.conf`
 replaces the packaged tty1 conflict with tty2 conflicts. The kernel and systemd console
 stay on tty1 so they do not overwrite the greeter.

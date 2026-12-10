@@ -16,8 +16,7 @@ LoginScreen loginScreenFor(String? flavor) => switch (flavor) {
   null => LoginScreen.console,
   'gnome' => LoginScreen.gdm,
   'plasma' => LoginScreen.sddm,
-  'sway' => LoginScreen.tuigreet,
-  'mango' => LoginScreen.tuigreet,
+  'frostnova' => LoginScreen.tuigreet,
   _ => throw BuildFailure('Add a login screen check for flavor $flavor.'),
 };
 
@@ -48,11 +47,12 @@ Future<void> captureLogin(
   await artifacts.create(recursive: true);
   final graphical =
       loginScreen == LoginScreen.gdm || loginScreen == LoginScreen.sddm;
-  final gl = graphical && await qemuGlAvailable();
-  if (graphical) {
+  final desktop = loginScreen != LoginScreen.console;
+  final gl = desktop && await qemuGlAvailable();
+  if (desktop) {
     log.info(
       gl
-          ? 'Using virtio-gpu with OpenGL for the Wayland greeter.'
+          ? 'Using virtio-gpu with OpenGL for Wayland.'
           : 'Host OpenGL is unavailable; using the guest software renderer.',
     );
   }
@@ -66,7 +66,7 @@ Future<void> captureLogin(
     firmware: firmware,
     monitor: monitor,
     gl: gl,
-    virtio: graphical,
+    virtio: desktop,
     kernelArguments: captureSetup
         ? 'systemd.wants=serial-getty@ttyS0.service'
         : 'systemd.firstboot=no systemd.mask=systemd-homed-firstboot.service',
@@ -100,6 +100,15 @@ Future<void> captureLogin(
       final console = await SerialConsole.connect(serialSocket, serial);
       try {
         await verifyAdministrator(console, password);
+        if (loginScreen == LoginScreen.tuigreet) {
+          await _verifyFrostnovaSession(
+            qmp!,
+            console,
+            scratch,
+            artifacts,
+            password,
+          );
+        }
         if (checkDocker) await verifyRootlessDocker(console);
       } finally {
         await console.close();
@@ -115,6 +124,57 @@ Future<void> captureLogin(
     await scratch.delete(recursive: true);
   }
 }
+
+Future<void> _verifyFrostnovaSession(
+  Qmp qmp,
+  SerialConsole console,
+  Directory scratch,
+  Directory artifacts,
+  String password,
+) => log.step('Sign in to FrostNova with tuigreet', () async {
+  await qmp.typeLine(testUser);
+  final deadline = DateTime.now().add(const Duration(minutes: 1));
+  while (true) {
+    final screen = await Screen.take(qmp, scratch);
+    await File('${artifacts.path}/screen.txt').writeAsString(screen.text);
+    if (screen.matches(r'\bpassword\b')) break;
+    if (DateTime.now().isAfter(deadline)) {
+      await screen.png.copy('${artifacts.path}/last-screen.png');
+      throw const BuildFailure('Tuigreet did not prompt for a password.');
+    }
+    await Future<void>.delayed(const Duration(seconds: 1));
+  }
+  await qmp.typeLine(password);
+  try {
+    await console.checkStatus(
+      r'''timeout 120 sh -c 'until pgrep -u "$(id -u)" -f '''
+          r'''"^/usr/bin/frostnova --shell$" >/dev/null; do sleep 2; done' ''',
+      'frostnova-session',
+      'the authenticated session starts the FrostNova compositor and shell',
+      timeout: const Duration(minutes: 3),
+    );
+    final desktopDeadline = DateTime.now().add(const Duration(minutes: 1));
+    while (true) {
+      final screen = await Screen.take(qmp, scratch);
+      if (screen.colors > 32) {
+        await screen.png.copy('${artifacts.path}/desktop.png');
+        break;
+      }
+      if (DateTime.now().isAfter(desktopDeadline)) {
+        throw const BuildFailure('FrostNova did not draw the desktop.');
+      }
+      await Future<void>.delayed(const Duration(seconds: 2));
+    }
+  } on BuildFailure {
+    await qmp.screendump(File('${artifacts.path}/last-screen.png'), 'png');
+    await console.check(
+      'sudo -n journalctl --no-pager -b -u greetd.service -n 60; echo greetd-log',
+      RegExp(r'^greetd-log$', multiLine: true),
+      'capture the greetd log',
+    );
+    rethrow;
+  }
+});
 
 Future<Qmp> _connectMonitor(String path, int? Function() stopped) async {
   final deadline = DateTime.now().add(const Duration(minutes: 1));

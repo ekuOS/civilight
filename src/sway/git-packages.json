@@ -1,9 +1,0 @@
-[
-  {
-    "package": "app-misc/eku-default-config-sway",
-    "url": "https://github.com/ekuOS/eku-default-config-sway.git",
-    "branch": "main",
-    "description": "ekuOS default Sway appearance configuration",
-    "license": "MIT"
-  }
-]

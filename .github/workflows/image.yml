@@ -46,12 +46,21 @@ jobs:
         if: matrix.src != ''
         env:
           FLAVOR: ${{ matrix.src }}
+          CIVILIGHT_GITLAB_API_URL: ${{ vars.CIVILIGHT_GITLAB_API_URL }}
         run: dart run ci/build_and_capture.dart --src "$FLAVOR"
       - name: Upload verified screenshot
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}-screenshot
           path: out/ci/${{ matrix.name }}/${{ (matrix.login == 'gdm' || matrix.login == 'sddm') && 'gui.png' || 'login.png' }}
+          if-no-files-found: error
+          retention-days: 3
+      - name: Upload FrostNova desktop screenshot
+        if: matrix.src == 'frostnova'
+        uses: actions/upload-artifact@v7
+        with:
+          name: flavor-frostnova-desktop
+          path: out/ci/flavor-frostnova/desktop.png
           if-no-files-found: error
           retention-days: 3
       - name: Upload first-boot setup screenshot

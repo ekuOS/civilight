@@ -2,9 +2,7 @@
 
 Civilight can turn a Git repository into a Gentoo package at build time.
 Use it for configuration and data maintained outside this repository, such as
-the ekuOS default desktop settings in
-[eku-default-config-sway](https://github.com/ekuOS/eku-default-config-sway)
-and [eku-default-config-mango](https://github.com/ekuOS/eku-default-config-mango).
+default desktop settings and wallpaper.
 
 Installing the files as a package rather than copying them into the overlay
 lets Portage track and remove them, protect user edits under `/etc`, and
@@ -68,8 +66,7 @@ declaration file.
 The repository mirrors the installed filesystem. For example:
 
 ```text
-etc/mango/config.conf           -> /etc/mango/config.conf
-etc/xdg/gtklock/style.css       -> /etc/xdg/gtklock/style.css
+etc/example-desktop/config.conf -> /etc/example-desktop/config.conf
 usr/share/backgrounds/eku.png   -> /usr/share/backgrounds/eku.png
 README.md                       (listed in .civilightignore)
 .civilightignore                (never installed)
@@ -100,23 +97,10 @@ removes everything under it.
 
 ### Files owned by other packages
 
-Portage refuses to install a file that another package already owns. To
-replace a packaged default, such as `/etc/mango/config.conf` from
-`gui-wm/mangowm`, mask that file in the owning package with `INSTALL_MASK`.
-For a flavor, add the settings under `overlay/etc/portage/`:
-
-```text
-# overlay/etc/portage/package.env/civilight-mango
-gui-wm/mangowm civilight-mango-config.conf
-
-# overlay/etc/portage/env/civilight-mango-config.conf
-INSTALL_MASK="/etc/mango/config.conf /etc/mango/config.toml"
-```
-
-Prefer a drop-in directory when the program supports one. For example, the
-Sway package's `/etc/sway/config` includes `/etc/sway/config.d/*`, so
-`eku-default-config-sway` adds `/etc/sway/config.d/50-eku-default.conf`
-instead of replacing the packaged file.
+Portage refuses to install a file that another package already owns. Prefer a
+drop-in directory when the program supports one. To replace a packaged default,
+set `INSTALL_MASK` for the owning package using `overlay/etc/portage/package.env/`
+and `overlay/etc/portage/env/`.
 
 ## Declaring packages in a flavor
 
@@ -125,10 +109,10 @@ List the repositories in `src/NAME/git-packages.json`:
 ```json
 [
   {
-    "package": "app-misc/eku-default-config-mango",
-    "url": "https://github.com/ekuOS/eku-default-config-mango.git",
+    "package": "app-misc/eku-default-desktop-config",
+    "url": "https://example.org/eku-default-desktop-config.git",
     "branch": "main",
-    "description": "ekuOS default MangoWM, Waybar, gtklock, and portal configuration",
+    "description": "ekuOS default desktop appearance",
     "license": "MIT"
   }
 ]
@@ -141,7 +125,7 @@ List the repositories in `src/NAME/git-packages.json`:
 | `branch` | Optional branch to package. Defaults to `main`. |
 | `description` | One-line package description. |
 | `license` | Gentoo license names for the files. The license must be accepted by `ACCEPT_LICENSE`. |
-| `dependencies` | Optional runtime dependency atoms, such as `gui-wm/mangowm`. |
+| `dependencies` | Optional runtime dependency atoms. |
 
 The `homepage` is the clone URL without `.git`.
 

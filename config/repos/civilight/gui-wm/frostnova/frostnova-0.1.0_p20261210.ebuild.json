@@ -1,0 +1,40 @@
+{
+  "description": "ChromeOS-like Wayland compositor and desktop shell built on Mir",
+  "homepage": "https://gitlab.nexryai.me/nexryai/frostnova",
+  "license": ["MIT", "Apache-2.0", "BSD-2", "BSD", "ISC", "Unicode-3.0", "ZLIB"],
+  "slot": "0",
+  "keywords": ["amd64"],
+  "cargo": {
+    "source": "https://gitlab.nexryai.me/api/v4/projects/33/repository/archive.tar.gz?sha=0abc4ca002c858fab3374a1fd957f79839f16f0c",
+    "archive": "frostnova-0abc4ca002c858fab3374a1fd957f79839f16f0c.tar.gz",
+    "directory": "frostnova-0abc4ca002c858fab3374a1fd957f79839f16f0c-0abc4ca002c858fab3374a1fd957f79839f16f0c",
+    "rustMinVersion": "1.89.0"
+  },
+  "dependencies": [
+    ">=gui-libs/mir-2.28:=",
+    "dev-libs/wayland",
+    "media-libs/libepoxy",
+    "media-libs/libglvnd",
+    "media-video/mpv[libmpv]",
+    "sys-libs/pam",
+    "x11-libs/libxkbcommon"
+  ],
+  "buildDependencies": ["virtual/pkgconfig"],
+  "install": {
+    "binaries": ["frostnova", "frostnova-files", "frostnova-terminal"],
+    "files": {
+      "/usr/share/wayland-sessions": ["data/wayland-sessions/frostnova.desktop"],
+      "/usr/share/applications": [
+        "data/applications/me.nexryai.frostnova.Files.desktop",
+        "data/applications/me.nexryai.frostnova.Terminal.desktop"
+      ],
+      "/usr/share/icons/hicolor/scalable/apps": [
+        "data/icons/hicolor/scalable/apps/me.nexryai.frostnova.Files.svg",
+        "data/icons/hicolor/scalable/apps/me.nexryai.frostnova.Terminal.svg"
+      ],
+      "/usr/share/xdg-desktop-portal": ["data/xdg-desktop-portal/FrostNova-portals.conf"],
+      "/etc/xdg/xdg-desktop-portal-wlr": ["data/xdg-desktop-portal-wlr/FrostNova"],
+      "/etc/pam.d": ["data/pam.d/frostnova"]
+    }
+  }
+}

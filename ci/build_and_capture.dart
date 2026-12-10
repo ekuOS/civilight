@@ -259,6 +259,8 @@ Future<void> inDocker(String? flavor) async {
       '--network=host',
       '--env',
       '$jobsVariable=$jobs',
+      '--env',
+      'CIVILIGHT_GITLAB_API_URL',
       '--mount',
       'type=bind,src=${repo.path},dst=/src,readonly',
       '--mount',

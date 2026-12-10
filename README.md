@@ -18,7 +18,7 @@ dart run build.dart
 ```
 
 This builds the minimal image at `out/civilight.raw`. For a desktop, use
-`--src gnome`, `--src plasma`, `--src sway`, or `--src mango`. Use `--output FILE.raw`
+`--src gnome`, `--src plasma`, or `--src frostnova`. Use `--output FILE.raw`
 to choose a destination and `--packages FILE` to replace the common
 [package list](packages.conf). Run `dart run build.dart --help` for all options.
 To create your own desktop flavor, see [docs/FLAVOR.md](docs/FLAVOR.md).
@@ -42,21 +42,11 @@ Japanese, and Korean, Noto Color Emoji, Noto Sans Math and STIX fonts for
 mathematical notation and styled letters such as 𝐀𝐫𝐜𝐚𝐝𝐢𝐚, and GNU Unifont
 as a last-resort fallback for other Unicode characters.
 
-The Sway image includes foot and the sway screen-share picker, installed from
-its signed Gentoo binhost. Screen sharing uses xdg-desktop-portal-wlr, which
-runs the picker to choose a window or display.
-
-The MangoWM image uses the MangoWM compositor with Waybar,
-SwayNotificationCenter, gtklock, and foot. It also includes the Celer
-launcher and the sway screen-share picker, both installed from their signed
-Gentoo binhosts. The default `/etc/mango/config.conf` binds Super+Space to
-Celer, Super+Return to foot, Super+L to gtklock, and Super+N to the
-notification center. Copy it to `~/.config/mango/config.conf` to customize
-it. The MangoWM, Waybar, gtklock, and portal defaults come from
-[eku-default-config-mango](https://github.com/ekuOS/eku-default-config-mango),
-and the Sway image's appearance defaults come from
-[eku-default-config-sway](https://github.com/ekuOS/eku-default-config-sway). Screen sharing uses
-xdg-desktop-portal-wlr, which runs the picker to choose a window or display.
+The FrostNova image uses the [FrostNova](https://gitlab.nexryai.me/nexryai/frostnova)
+Wayland shell and Mir compositor, and includes FrostNova Files and Terminal.
+Sign in through tuigreet. Screen sharing uses FrostNova's consent dialog
+through xdg-desktop-portal-wlr. See [the flavor guide](docs/FLAVOR.md#frostnova-source)
+for building through a GitLab API proxy.
 
 All desktop flavors include Docker in rootless mode. The root Docker and
 containerd daemons are disabled; the account created by the first-boot wizard

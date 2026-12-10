@@ -1,6 +1,6 @@
 # Rootless Docker
 
-Every desktop flavor (GNOME, Plasma, Sway, and Mango) includes Docker in
+Every desktop flavor (GNOME, Plasma, and FrostNova) includes Docker in
 rootless mode. The minimal image does not include Docker.
 
 The root Docker daemon and containerd are disabled. Each regular user runs a

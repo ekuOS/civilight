@@ -8,7 +8,9 @@ Future<String> renderCargoEbuild(File recipe, Map<String, dynamic> data) async {
   final archive = cargo['archive'] as String;
   final directory = cargo['directory'] as String;
   final manifest = await File('${recipe.parent.path}/Manifest').readAsLines();
-  final crate = RegExp(r'^DIST (.+)-(\d+\.\d+\.\d+\S*)\.crate ');
+  // Crate names cannot contain dots or '+'; versions can contain another
+  // version after '+', e.g. 1.1.3+spec-1.1.0.
+  final crate = RegExp(r'^DIST ([A-Za-z0-9_-]+)-(\d+\.\d+\.\d+\S*)\.crate ');
   final crates = [
     for (final line in manifest)
       if (crate.firstMatch(line) case final match?) '${match[1]}@${match[2]}',

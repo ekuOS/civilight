@@ -19,11 +19,9 @@ Future<void> withPortageCache(
 ) async {
   final lock = await File('${cache.path}/.lock').open(mode: FileMode.append);
   try {
-    try {
-      await lock.lock(FileLock.exclusive);
-    } on FileSystemException {
-      throw const BuildFailure('The Portage cache is locked by another build.');
-    }
+    // GitLab can release its resource group before a canceled container exits.
+    log.info('Waiting for exclusive access to the Portage cache.');
+    await lock.lock(FileLock.blockingExclusive);
     await maintainPortageCache(cache);
     try {
       await action();

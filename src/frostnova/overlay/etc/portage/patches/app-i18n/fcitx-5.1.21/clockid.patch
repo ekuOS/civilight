@@ -1,0 +1,12 @@
+Include the POSIX declaration of clockid_t directly when using libc++.
+
+--- a/src/lib/fcitx-utils/eventloopinterface.h
++++ b/src/lib/fcitx-utils/eventloopinterface.h
+@@ -10,6 +10,7 @@
+ #include <cstdint>
+ #include <functional>
+ #include <memory>
+ #include <stdexcept>
++#include <time.h>
+ #include <fcitx-utils/fcitxutils_export.h>
+ #include <fcitx-utils/flags.h>

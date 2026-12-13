@@ -78,8 +78,9 @@ CIVILIGHT_GITLAB_API_URL=http://127.0.0.1:8081/api/v4 \
   dart run build.dart --src frostnova
 ```
 
-GitLab CI uses `CI_API_V4_URL` by default. Set `CIVILIGHT_GITLAB_API_URL`
-on the runner job if it needs a different API endpoint.
+GitLab CI checks the public FrostNova project through the runner's HTTP
+checkout origin (without Git credentials), then the host's local proxy.
+Set `CIVILIGHT_GITLAB_API_URL` to override the first endpoint.
 
 ### Portage settings
 

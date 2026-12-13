@@ -1,11 +1,9 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'commands.dart';
 import 'ebuild.dart';
 import 'gentoo.dart';
 import 'git_package.dart';
-import 'log.dart';
 
 const _guruRevision = 'c5684d88873b2aa8c71ac109da47b536934e1e68';
 const _guruChecksum =
@@ -101,6 +99,15 @@ extension PackageSteps on Gentoo {
     required bool desktop,
   }) async {
     await installGuruPackages(packages);
+    // The shared cache normally contains libc++ builds. Portage cannot
+    // distinguish Mir's libstdc++ dependencies by USE flags alone.
+    final abi = File(at('/etc/portage/package.env/civilight-frostnova'));
+    final privateAtoms = await abi.exists()
+        ? (await abi.readAsLines())
+              .where((line) => line.endsWith(' civilight-frostnova.conf'))
+              .map((line) => line.split(' ').first)
+              .join(' ')
+        : '';
     await emerge(
       environment: [targetKernel, ...cacheEnvironment],
       [
@@ -113,6 +120,10 @@ extension PackageSteps on Gentoo {
           if (cache != null) '--binpkg-changed-deps=y',
           '--autounmask=n',
           '--newuse',
+          if (privateAtoms.isNotEmpty) ...[
+            '--usepkg-exclude=$privateAtoms',
+            '--buildpkg-exclude=$privateAtoms',
+          ],
         ],
         '--exclude=${Gentoo.binaryOnlyPackages}',
         ...packages,
@@ -232,55 +243,6 @@ auto-sync = no
         throw BuildFailure('/usr/bin/$utility is not provided by uutils.');
       }
     }
-  }
-
-  /// Fetch through a GitLab API proxy when needed. Keep the canonical URL in
-  /// the installed ebuild so it does not depend on the build host.
-  Future<void> prepareFrostnovaSource() async {
-    final api = Platform.environment['CIVILIGHT_GITLAB_API_URL'];
-    if (api == null || api.isEmpty) return;
-    await log.step('Fetch the pinned FrostNova archive', () async {
-      final package = Directory(
-        '${portageConfig.parent.path}/repos/civilight/gui-wm/frostnova',
-      );
-      final recipe = await package.list().singleWhere(
-        (entry) => entry is File && entry.path.endsWith('.ebuild.json'),
-      ) as File;
-      final cargo = jsonDecode(await recipe.readAsString())['cargo'];
-      final archive = cargo['archive'] as String;
-      final source = Uri.parse(cargo['source'] as String);
-      final uri = Uri.parse(
-        '${api.replaceFirst(RegExp(r'/$'), '')}'
-        '${source.path.substring('/api/v4'.length)}?${source.query}',
-      );
-      final path = cache == null
-          ? '/var/cache/distfiles'
-          : '${Gentoo.cacheMount}/distfiles';
-      final distfiles = await Directory(at(path)).create(recursive: true);
-      final manifest = await File('${package.path}/Manifest').readAsLines();
-      final expected = manifest
-          .singleWhere((line) => line.startsWith('DIST $archive '))
-          .split(' ')[4];
-      Future<bool> matches(File file) async =>
-          await file.exists() &&
-          (await capture('b2sum', ['--', file.path])).split(' ').first ==
-              expected;
-      final cached = File('${distfiles.path}/$archive');
-      if (await matches(cached)) return;
-      final scratch = await distfiles.createTemp('.frostnova-');
-      try {
-        final file = File('${scratch.path}/$archive');
-        await download(uri.toString(), file.path);
-        if (!await matches(file)) {
-          throw const BuildFailure(
-            'The FrostNova source archive checksum does not match.',
-          );
-        }
-        await file.rename(cached.path);
-      } finally {
-        await scratch.delete(recursive: true);
-      }
-    });
   }
 
   /// Package each Git repository into the staged civilight repository and

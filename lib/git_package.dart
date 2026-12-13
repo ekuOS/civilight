@@ -11,6 +11,14 @@ const ignoreFile = '.civilightignore';
 /// Top-level guest directories a Git package may install into.
 const installableRoots = {'etc', 'usr'};
 
+String gitVersion(DateTime committed, String commit) {
+  final time = committed.toUtc();
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '0_p${time.year}${two(time.month)}${two(time.day)}'
+      '${two(time.hour)}${two(time.minute)}${two(time.second)}'
+      '_p${int.parse(commit.substring(0, 7), radix: 16)}';
+}
+
 /// A Git repository whose tree, at the head of one branch, becomes a package
 /// in the local `civilight` Portage repository. The repository mirrors the
 /// guest filesystem, so `etc/foo.conf` is installed as `/etc/foo.conf`.
@@ -182,14 +190,10 @@ class GitPackage {
       timestamp * 1000,
       isUtc: true,
     );
-    String two(int value) => value.toString().padLeft(2, '0');
     // Portage versions cannot contain hexadecimal digits. The commit time
     // orders versions; the second patch level is the first seven hex digits
     // of the commit hash in decimal (recover them with `printf %x`).
-    final version =
-        '0_p${time.year}${two(time.month)}${two(time.day)}'
-        '${two(time.hour)}${two(time.minute)}${two(time.second)}'
-        '_p${int.parse(commit.substring(0, 7), radix: 16)}';
+    final version = gitVersion(time, commit);
     final ebuild = renderEbuild({
       'description': description,
       'homepage': homepage,

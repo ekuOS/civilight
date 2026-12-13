@@ -1,26 +1,12 @@
-import 'dart:io';
-
-/// Render an offline Cargo workspace build from Portage's distfile manifest
-/// and the package's structured build and install metadata.
-Future<String> renderCargoEbuild(File recipe, Map<String, dynamic> data) async {
+/// Render the offline FrostNova workspace build for the resolved Git tree.
+String renderCargoEbuild(
+  Map<String, dynamic> data,
+  String source,
+  String archive,
+  String directory,
+  List<String> crates,
+) {
   final cargo = data['cargo'] as Map<String, dynamic>;
-  final source = Uri.parse(cargo['source'] as String);
-  final archive = cargo['archive'] as String;
-  final directory = cargo['directory'] as String;
-  final manifest = await File('${recipe.parent.path}/Manifest').readAsLines();
-  // Crate names cannot contain dots or '+'; versions can contain another
-  // version after '+', e.g. 1.1.3+spec-1.1.0.
-  final crate = RegExp(r'^DIST ([A-Za-z0-9_-]+)-(\d+\.\d+\.\d+\S*)\.crate ');
-  final crates = [
-    for (final line in manifest)
-      if (crate.firstMatch(line) case final match?) '${match[1]}@${match[2]}',
-  ];
-  if (crates.isEmpty ||
-      !manifest.any((line) => line.startsWith('DIST $archive '))) {
-    throw const FormatException(
-      'Expected the source archive and crates in Manifest.',
-    );
-  }
   String quote(String value) => "'${value.replaceAll("'", "'\\''")}'";
   String list(String key) =>
       (data[key] as List<dynamic>).cast<String>().join(' ');
@@ -42,6 +28,13 @@ Future<String> renderCargoEbuild(File recipe, Map<String, dynamic> data) async {
     ..writeln(r'''
 src_configure() {
 	cargo_src_configure --locked --workspace
+	cmake -S workers/media -B target/media -G Ninja -DCMAKE_CXX_COMPILER=clang++ || die
+}
+
+src_compile() {
+	cargo_src_compile
+	cmake --build target/media --parallel "$(makeopts_jobs)" || die
+	cp target/media/frostnova-media-worker "$(cargo_target_dir)/" || die
 }
 
 src_install() {''')
@@ -49,6 +42,10 @@ src_install() {''')
   final install = data['install'] as Map<String, dynamic>;
   for (final binary in (install['binaries'] as List<dynamic>).cast<String>()) {
     output.writeln('\tdobin "\${target_dir}/"${quote(binary)}');
+  }
+  output.writeln('\texeinto /usr/libexec');
+  for (final helper in (install['helpers'] as List<dynamic>).cast<String>()) {
+    output.writeln('\tdoexe "\${target_dir}/"${quote(helper)}');
   }
   for (final entry in (install['files'] as Map<String, dynamic>).entries) {
     final destination = entry.key;

@@ -62,10 +62,13 @@ The snapshot revision and checksum are set in `installGuruPackages` in
 
 ### FrostNova source
 
-Civilight builds FrostNova and its bundled apps from a pinned commit of
-[`nexryai/frostnova`](https://gitlab.nexryai.me/nexryai/frostnova). The
-local ebuild metadata specifies the commit, and its Portage Manifest covers
-the archive and the crates in `Cargo.lock`. Cargo builds offline.
+Each FrostNova build resolves the head of the `main` branch of
+[`nexryai/frostnova`](https://gitlab.nexryai.me/nexryai/frostnova) once.
+Civilight logs the commit and derives the package version from its UTC
+timestamp and short hash, as for [Git packages](GIT_PACKAGES.md).
+It fetches the archive by commit, checks the crates against that tree's
+`Cargo.lock`, and generates the Manifest and ebuild in the guest. Cargo
+builds offline. The recipe is `src/frostnova/frostnova.ebuild.json`.
 
 If Cloudflare Access protects the GitLab archive endpoint, use the GitLab
 API reverse proxy on the build host:

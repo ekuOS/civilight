@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'commands.dart';
-import 'cargo_ebuild.dart';
 import 'libressl_ebuild.dart';
 
 String renderEbuild(Object? data) {
@@ -185,8 +184,6 @@ Future<void> materializeEbuilds(Directory repository, Directory gentoo) async {
             recipe,
             jsonDecode(await libressl.readAsString()),
           ),
-        final Map<String, dynamic> recipe when recipe.containsKey('cargo') =>
-          await renderCargoEbuild(source, recipe),
         _ => renderEbuild(data),
       };
     } on FormatException catch (error) {

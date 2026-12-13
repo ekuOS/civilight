@@ -1,1 +1,7 @@
 gui-wm/frostnova civilight-frostnova.conf
+gui-libs/mir civilight-frostnova.conf
+dev-cpp/glibmm civilight-frostnova.conf
+dev-cpp/libxmlpp civilight-frostnova.conf
+dev-cpp/yaml-cpp civilight-frostnova.conf
+dev-libs/libsigc++ civilight-frostnova.conf
+dev-libs/boost civilight-frostnova.conf

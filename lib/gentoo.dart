@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'commands.dart';
+import 'frostnova.dart';
 import 'flavor.dart' show Binhost, applyOverlay;
 import 'gentoo_binhosts.dart';
 import 'gentoo_packages.dart';
@@ -252,7 +253,19 @@ class Gentoo {
       if (localPackages.isNotEmpty) {
         await log.step('Install local flavor packages', () async {
           if (localPackages.contains('gui-wm/frostnova::civilight')) {
-            await prepareFrostnovaSource();
+            await stageFrostnova(
+              File(
+                '${portageConfig.parent.parent.path}/src/frostnova/frostnova.ebuild.json',
+              ),
+              Directory(at('/var/db/repos/civilight/gui-wm/frostnova')),
+              Directory(
+                at(
+                  cache == null
+                      ? '/var/cache/distfiles'
+                      : '$cacheMount/distfiles',
+                ),
+              ),
+            );
           }
           await installListedPackages(
             localPackages,

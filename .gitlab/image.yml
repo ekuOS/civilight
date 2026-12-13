@@ -16,32 +16,9 @@
       if [ -n "$CIVILIGHT_FLAVOR" ]; then
         set -- --src "$CIVILIGHT_FLAVOR"
       fi
-      if [ "$CIVILIGHT_FLAVOR" = frostnova ]; then
-        # Use the runner's checkout route, without forwarding Git credentials.
-        origin=$(git remote get-url origin)
-        base=${origin%/"$CI_PROJECT_PATH".git}
-        case "$base" in
-          http://*@*|https://*@*) base="${base%%://*}://${base##*@}" ;;
-          http://*|https://*) ;;
-          *) base=$CI_SERVER_URL ;;
-        esac
-        selected=
-        for api in "${CIVILIGHT_GITLAB_API_URL:-$base/api/v4}" http://127.0.0.1:8081/api/v4; do
-          if curl -fsS --max-time 15 "${api%/}/projects/33" |
-              grep '"path_with_namespace":"nexryai/frostnova"' >/dev/null; then
-            selected=$api
-            break
-          fi
-        done
-        if [ -z "$selected" ]; then
-          echo "Cannot reach FrostNova; set CIVILIGHT_GITLAB_API_URL on the runner." >&2
-          exit 1
-        fi
-        export CIVILIGHT_GITLAB_API_URL="$selected"
-      fi
       docker run --rm --name "civilight-build-$CI_JOB_ID" --privileged \
         --network=host --env CIVILIGHT_BUILD_JOBS --env GITLAB_CI \
-        --env "CIVILIGHT_GITLAB_API_URL=${CIVILIGHT_GITLAB_API_URL:-$CI_API_V4_URL}" \
+        --env "CIVILIGHT_GITLAB_API_URL=${CIVILIGHT_GITLAB_API_URL:-https://rosmontis.tail4a895a.ts.net/api/v4}" \
         --env "CIVILIGHT_ARTIFACT_OWNER=$(id -u):$(id -g)" \
         --mount "type=volume,src=civilight-portage-v2-$CI_PROJECT_ID,dst=/portage-cache" \
         --mount "type=bind,src=$CI_PROJECT_DIR,dst=/src,readonly" \

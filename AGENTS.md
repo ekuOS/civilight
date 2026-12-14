@@ -128,7 +128,7 @@ branch, minus the files in its `.civilightignore`, into the staged
 `civilight` repository. See [docs/GIT_PACKAGES.md](docs/GIT_PACKAGES.md).
 
 GNOME uses GDM; Plasma uses SDDM with a KWin greeter. Both use Wayland.
-FrostNova uses Mir and greetd with tuigreet. Its `overlay/etc/greetd/config.toml`
+FrostNova uses Mir and greetd with `frostnova --greeter`. Its `overlay/etc/greetd/config.toml`
 selects tty2, and `overlay/etc/systemd/system/greetd.service.d/tty2.conf`
 replaces the packaged tty1 conflict with tty2 conflicts. The kernel and systemd console
 stay on tty1 so they do not overwrite the greeter.

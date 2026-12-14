@@ -3,5 +3,5 @@ vt = 2
 switch = true
 
 [default_session]
-command = "tuigreet --greeting 'Civilight FrostNova' --cmd /usr/bin/frostnova"
+command = "/usr/bin/frostnova --greeter"
 user = "greetd"

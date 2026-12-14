@@ -45,7 +45,7 @@ as a last-resort fallback for other Unicode characters.
 The FrostNova image uses the [FrostNova](https://gitlab.nexryai.me/nexryai/frostnova)
 Wayland shell and Mir compositor, and includes Files, Terminal, Settings and
 Resources. Each build takes the current head of FrostNova's `main` branch.
-Sign in through tuigreet. Screen sharing uses FrostNova's consent dialog
+Sign in through FrostNova's graphical greeter. Screen sharing uses FrostNova's consent dialog
 through xdg-desktop-portal-wlr. See [the flavor guide](docs/FLAVOR.md#frostnova-source)
 for building through a GitLab API proxy.
 

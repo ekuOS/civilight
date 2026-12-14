@@ -11,7 +11,7 @@ do not need:
 |---|---|---|
 | `gnome` | GNOME Shell | GDM |
 | `plasma` | KDE Plasma | SDDM with a KWin greeter |
-| `frostnova` | FrostNova on Mir | greetd with tuigreet on tty2 |
+| `frostnova` | FrostNova on Mir | greetd with FrostNova's greeter on tty2 |
 
 Flavor names may use lowercase letters, digits, `_`, and `-`, and must start
 with a letter or digit.
@@ -126,12 +126,13 @@ The kernel and systemd status output stay on tty1. The first-boot account
 wizard also runs on tty1 before the login screen. greetd-based flavors must
 therefore use tty2. Copy these files from `src/frostnova`:
 
-- `overlay/etc/greetd/config.toml` selects `vt = 2` and the tuigreet command.
+- `overlay/etc/greetd/config.toml` selects `vt = 2` and runs
+  `frostnova --greeter` as Gentoo's unprivileged `greetd` user.
 - `overlay/etc/systemd/system/greetd.service.d/tty2.conf` replaces the
   packaged tty1 conflict with tty2 conflicts.
 
-Start the tuigreet greeting with `Civilight` (for example,
-`--greeting 'Civilight NAME'`). The CI login check looks for this text.
+Enter the systemd-homed username and password in the graphical greeter.
+CI checks the greeter process and signs in to verify the desktop session.
 
 ## Default configuration from Git repositories
 
@@ -195,10 +196,10 @@ Add the flavor's login screen to `loginScreenFor` in
 [`ci/capture_login.dart`](../ci/capture_login.dart):
 
 ```dart
-'NAME' => LoginScreen.tuigreet,
+'NAME' => LoginScreen.frostnova,
 ```
 
-Use `gdm`, `sddm`, or `tuigreet` for an existing kind of login screen. A new
+Use `gdm`, `sddm`, or `frostnova` for an existing kind of login screen. A new
 display manager needs a new `LoginScreen` value and a matching OCR check.
 
 CI builds every flavor on the GitLab runner. It creates an administrator

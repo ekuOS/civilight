@@ -9,14 +9,14 @@ import 'qemu.dart';
 import 'screen.dart';
 import 'serial_console.dart';
 
-enum LoginScreen { console, gdm, sddm, tuigreet }
+enum LoginScreen { console, gdm, sddm, frostnova }
 
 /// Each desktop flavor is verified through its own display manager.
 LoginScreen loginScreenFor(String? flavor) => switch (flavor) {
   null => LoginScreen.console,
   'gnome' => LoginScreen.gdm,
   'plasma' => LoginScreen.sddm,
-  'frostnova' => LoginScreen.tuigreet,
+  'frostnova' => LoginScreen.frostnova,
   _ => throw BuildFailure('Add a login screen check for flavor $flavor.'),
 };
 
@@ -100,7 +100,7 @@ Future<void> captureLogin(
       final console = await SerialConsole.connect(serialSocket, serial);
       try {
         await verifyAdministrator(console, password);
-        if (loginScreen == LoginScreen.tuigreet) {
+        if (loginScreen == LoginScreen.frostnova) {
           await _verifyFrostnovaSession(
             qmp!,
             console,
@@ -131,19 +131,15 @@ Future<void> _verifyFrostnovaSession(
   Directory scratch,
   Directory artifacts,
   String password,
-) => log.step('Sign in to FrostNova with tuigreet', () async {
+) => log.step('Sign in through the FrostNova greeter', () async {
+  await console.checkStatus(
+    r'''pgrep -u greetd -f "^/usr/bin/frostnova --greeter-ui$" >/dev/null''',
+    'frostnova-greeter',
+    'the FrostNova login UI runs as greetd',
+  );
+  // homed users are absent from /etc/passwd, so the greeter starts in
+  // manual mode. Enter moves focus to the already visible password field.
   await qmp.typeLine(testUser);
-  final deadline = DateTime.now().add(const Duration(minutes: 1));
-  while (true) {
-    final screen = await Screen.take(qmp, scratch);
-    await File('${artifacts.path}/screen.txt').writeAsString(screen.text);
-    if (screen.matches(r'\bpassword\b')) break;
-    if (DateTime.now().isAfter(deadline)) {
-      await screen.png.copy('${artifacts.path}/last-screen.png');
-      throw const BuildFailure('Tuigreet did not prompt for a password.');
-    }
-    await Future<void>.delayed(const Duration(seconds: 1));
-  }
   await qmp.typeLine(password);
   try {
     await console.checkStatus(
@@ -282,10 +278,10 @@ class _ScreenWatcher {
             screen.matches(
               r'\b(?:desktop\s+session|plasma\s*\(wayland\)|virtual\s+keyboard|password)\b',
             ),
-      LoginScreen.tuigreet =>
+      LoginScreen.frostnova =>
         !consoleLogin &&
-            screen.matches('civilight') &&
-            screen.matches('(?:username|authenticate)'),
+            screen.colors > 32 &&
+            screen.matches(r'\b(?:sign\s*in|username|password)\b'),
     };
   }
 
@@ -318,7 +314,7 @@ Future<void> main(List<String> args) => runScript(() async {
   if (args.length < 3 || args.length > 4) {
     throw const BuildFailure(
       'Usage: dart run ci/capture_login.dart IMAGE.raw OVMF.fd ARTIFACTS '
-      '[console|gdm|sddm|tuigreet]',
+      '[console|gdm|sddm|frostnova]',
     );
   }
   await captureLogin(

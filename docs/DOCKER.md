@@ -1,7 +1,6 @@
 # Rootless Docker
 
-Every desktop flavor (GNOME, Plasma, and FrostNova) includes Docker in
-rootless mode. The minimal image does not include Docker.
+Every flavor (FrostNova and GNOME) includes Docker in rootless mode.
 
 The root Docker daemon and containerd are disabled. Each regular user runs a
 Docker daemon in their own systemd user manager instead. Containers run with
@@ -146,7 +145,7 @@ containers, and volumes unencrypted.
 
 ## CI verification
 
-For desktop flavors, CI signs in on the serial console as the account created
+For every flavor, CI signs in on the serial console as the account created
 in the first-boot wizard and checks that:
 
 - the root `docker.service`, `docker.socket`, and `containerd.service` are

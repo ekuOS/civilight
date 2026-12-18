@@ -91,13 +91,12 @@ extension PackageSteps on Gentoo {
     await inside(['/usr/bin/visudo', '--check']);
   }
 
-  /// Install the common and flavor package lists. Desktop flavors may use
-  /// compatible Gentoo binary packages; the minimal image builds from source.
+  /// Install the common and flavor package lists, using compatible Gentoo
+  /// binary packages where available.
   Future<void> installListedPackages(
     List<String> packages,
-    String targetKernel, {
-    required bool desktop,
-  }) async {
+    String targetKernel,
+  ) async {
     await installGuruPackages(packages);
     // The shared cache normally contains libc++ builds. Portage cannot
     // distinguish Mir's libstdc++ dependencies by USE flags alone.
@@ -111,19 +110,14 @@ extension PackageSteps on Gentoo {
     await emerge(
       environment: [targetKernel, ...cacheEnvironment],
       [
-        if (!desktop) ...[
-          '--getbinpkg=n',
-          ...localBinpkgs,
-        ] else ...[
-          '--getbinpkg',
-          '--binpkg-respect-use=y',
-          if (cache != null) '--binpkg-changed-deps=y',
-          '--autounmask=n',
-          '--newuse',
-          if (privateAtoms.isNotEmpty) ...[
-            '--usepkg-exclude=$privateAtoms',
-            '--buildpkg-exclude=$privateAtoms',
-          ],
+        '--getbinpkg',
+        '--binpkg-respect-use=y',
+        if (cache != null) '--binpkg-changed-deps=y',
+        '--autounmask=n',
+        '--newuse',
+        if (privateAtoms.isNotEmpty) ...[
+          '--usepkg-exclude=$privateAtoms',
+          '--buildpkg-exclude=$privateAtoms',
         ],
         '--exclude=${Gentoo.binaryOnlyPackages}',
         ...packages,

@@ -9,13 +9,11 @@ import 'qemu.dart';
 import 'screen.dart';
 import 'serial_console.dart';
 
-enum LoginScreen { console, gdm, sddm, frostnova }
+enum LoginScreen { gdm, frostnova }
 
-/// Each desktop flavor is verified through its own display manager.
-LoginScreen loginScreenFor(String? flavor) => switch (flavor) {
-  null => LoginScreen.console,
+/// Each flavor is verified through its own display manager.
+LoginScreen loginScreenFor(String flavor) => switch (flavor) {
   'gnome' => LoginScreen.gdm,
-  'plasma' => LoginScreen.sddm,
   'frostnova' => LoginScreen.frostnova,
   _ => throw BuildFailure('Add a login screen check for flavor $flavor.'),
 };
@@ -40,22 +38,18 @@ Future<void> captureLogin(
   File image,
   File firmware,
   Directory artifacts, {
-  LoginScreen loginScreen = LoginScreen.console,
+  required LoginScreen loginScreen,
   bool captureSetup = false,
   bool checkDocker = false,
 }) async {
   await artifacts.create(recursive: true);
-  final graphical =
-      loginScreen == LoginScreen.gdm || loginScreen == LoginScreen.sddm;
-  final desktop = loginScreen != LoginScreen.console;
-  final gl = desktop && await qemuGlAvailable();
-  if (desktop) {
-    log.info(
-      gl
-          ? 'Using virtio-gpu with OpenGL for Wayland.'
-          : 'Host OpenGL is unavailable; using the guest software renderer.',
-    );
-  }
+  final graphical = loginScreen == LoginScreen.gdm;
+  final gl = await qemuGlAvailable();
+  log.info(
+    gl
+        ? 'Using virtio-gpu with OpenGL for Wayland.'
+        : 'Host OpenGL is unavailable; using the guest software renderer.',
+  );
   final scratch = await Directory.systemTemp.createTemp('civilight-qemu-');
   final monitor = '${scratch.path}/qmp';
   final serialSocket = '${scratch.path}/serial';
@@ -66,7 +60,7 @@ Future<void> captureLogin(
     firmware: firmware,
     monitor: monitor,
     gl: gl,
-    virtio: desktop,
+    virtio: true,
     kernelArguments: captureSetup
         ? 'systemd.wants=serial-getty@ttyS0.service'
         : 'systemd.firstboot=no systemd.mask=systemd-homed-firstboot.service',
@@ -246,9 +240,7 @@ class _ScreenWatcher {
         _report('${loginScreen.name} login screen', note: 'saved $name');
         return;
       }
-      await Future<void>.delayed(
-        Duration(seconds: loginScreen == LoginScreen.console ? 2 : 5),
-      );
+      await Future<void>.delayed(const Duration(seconds: 5));
     }
     if (screen != null) {
       await screen.png.copy('${artifacts.path}/last-screen.png');
@@ -267,17 +259,10 @@ class _ScreenWatcher {
   bool _isLoginScreen(Screen screen) {
     final consoleLogin = screen.matches(r'\bcivilight\s+login\b');
     return switch (loginScreen) {
-      LoginScreen.console => consoleLogin,
       LoginScreen.gdm =>
         !consoleLogin &&
             screen.colors > 32 &&
             screen.matches(r'\b(?:username|not\s+listed|password)\b'),
-      LoginScreen.sddm =>
-        !consoleLogin &&
-            screen.colors > 32 &&
-            screen.matches(
-              r'\b(?:desktop\s+session|plasma\s*\(wayland\)|virtual\s+keyboard|password)\b',
-            ),
       LoginScreen.frostnova =>
         !consoleLogin &&
             screen.colors > 32 &&
@@ -311,18 +296,16 @@ Future<void> _printSerialTail(File serial) async {
 }
 
 Future<void> main(List<String> args) => runScript(() async {
-  if (args.length < 3 || args.length > 4) {
+  if (args.length != 4) {
     throw const BuildFailure(
       'Usage: dart run ci/capture_login.dart IMAGE.raw OVMF.fd ARTIFACTS '
-      '[console|gdm|sddm|frostnova]',
+      '[gdm|frostnova]',
     );
   }
   await captureLogin(
     File(args[0]),
     File(args[1]),
     Directory(args[2]),
-    loginScreen: args.length == 4
-        ? LoginScreen.values.byName(args[3])
-        : LoginScreen.console,
+    loginScreen: LoginScreen.values.byName(args[3]),
   );
 });

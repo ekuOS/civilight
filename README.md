@@ -17,8 +17,8 @@ gpg --export 13EBBDBEDE7A12775DFDB1BABB572E0E2D182910 > gentoo-release.gpg
 dart run build.dart
 ```
 
-This builds the minimal image at `out/civilight.raw`. For a desktop, use
-`--src gnome`, `--src plasma`, or `--src frostnova`. Use `--output FILE.raw`
+This builds the standard FrostNova image at `out/civilight.raw`. For the
+GNOME flavor, add `--src gnome`. Use `--output FILE.raw`
 to choose a destination and `--packages FILE` to replace the common
 [package list](packages.conf). Run `dart run build.dart --help` for all options.
 To create your own desktop flavor, see [docs/FLAVOR.md](docs/FLAVOR.md).
@@ -30,13 +30,9 @@ The GNOME image includes Files, Text Editor, Console, Loupe, Showtime,
 Decibels, Papers, Resources, Calculator, Clocks, and Logs. Showtime,
 Decibels, and Resources come from a pinned GURU snapshot.
 
-The Plasma image includes Dolphin, Konsole, Kate, Gwenview, Haruna, Elisa,
-Okular, Plasma System Monitor, Ark, KCalc, and Spectacle. Its SDDM greeter
-uses the Breeze theme.
-
-All desktop flavors use PipeWire and WirePlumber by default, with ALSA,
+Both flavors use PipeWire and WirePlumber by default, with ALSA,
 Bluetooth audio, and PulseAudio client compatibility. They also include
-Firefox with Wayland support, BlueZ, and Flatpak. The desktop images include
+Firefox with Wayland support, BlueZ, and Flatpak. The images include
 Noto fonts for multilingual text and symbols, Noto Sans CJK for Chinese,
 Japanese, and Korean, Noto Color Emoji, Noto Sans Math and STIX fonts for
 mathematical notation and styled letters such as 𝐀𝐫𝐜𝐚𝐝𝐢𝐚, and GNU Unifont
@@ -49,13 +45,10 @@ Sign in through FrostNova's graphical greeter. Screen sharing uses FrostNova's c
 through xdg-desktop-portal-wlr. See [the flavor guide](docs/FLAVOR.md#frostnova-source)
 for building through a GitLab API proxy.
 
-All desktop flavors include Docker in rootless mode. The root Docker and
+Both flavors include Docker in rootless mode. The root Docker and
 containerd daemons are disabled; the account created by the first-boot wizard
 runs its own Docker daemon, so `docker` works without `sudo`. See
 [docs/DOCKER.md](docs/DOCKER.md).
-
-Plasma also includes System Settings, Info Center, Bluedevil, and settings
-modules for Flatpak permissions, GTK appearance, power management, and SDDM.
 
 Packages built from source use hardened compiler defaults, including
 `_FORTIFY_SOURCE=3`, libc++ hardening, zero-initialized stack variables, and
@@ -80,7 +73,7 @@ sudo dd if=out/civilight.raw of=/dev/sdX bs=16M status=progress conv=fsync
 ```
 
 Boot in UEFI mode with Secure Boot disabled. Kernel and systemd startup
-messages appear on the screen (tty1). All images, including Minimal and
+messages appear on the screen (tty1). All images, including
 images downloaded from GitLab CI, start with a console wizard to create an
 administrator with an fscrypt-encrypted home. Sign in with that account and
 use its password for `sudo` (sudo-rs). The wizard adds it to the `wheel` group.

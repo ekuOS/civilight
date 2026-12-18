@@ -155,11 +155,10 @@ class Gentoo {
   Future<String> install(
     List<String> packages,
     File initrd, {
-    Directory? overlay,
+    required Directory overlay,
     List<Binhost> binhosts = const [],
     List<GitPackage> gitPackages = const [],
   }) async {
-    final desktop = overlay != null;
     final localPackages = packages
         .where((atom) => atom.endsWith('::civilight'))
         .toList();
@@ -180,10 +179,8 @@ class Gentoo {
           'env/apparmor-libstdcxx.conf',
           'env/civilight-pambase.conf',
           'patches/sys-auth/pambase/civilight-keyinit.patch',
-          if (desktop) ...[
-            'package.use/civilight-desktop',
-            'package.accept_keywords/civilight-docker',
-          ],
+          'package.use/civilight-desktop',
+          'package.accept_keywords/civilight-docker',
         ]) {
           await copyPortageConfig(path);
         }
@@ -226,23 +223,15 @@ class Gentoo {
         'Install uutils coreutils and sudo-rs',
         () => installRustUtilities(targetKernel),
       );
-      if (overlay != null) {
-        await applyOverlay(
-          Directory('${overlay.path}/etc/portage'),
-          root,
-          at: '/etc/portage',
-        );
-      }
-      if (otherPackages.isNotEmpty || desktop) {
-        await log.step(
-          'Install ${otherPackages.length} listed packages',
-          () => installListedPackages(
-            otherPackages,
-            targetKernel,
-            desktop: desktop,
-          ),
-        );
-      }
+      await applyOverlay(
+        Directory('${overlay.path}/etc/portage'),
+        root,
+        at: '/etc/portage',
+      );
+      await log.step(
+        'Install ${otherPackages.length} listed packages',
+        () => installListedPackages(otherPackages, targetKernel),
+      );
       if (binhosts.isNotEmpty) {
         await log.step(
           'Install packages from third-party binhosts',
@@ -267,11 +256,7 @@ class Gentoo {
               ),
             );
           }
-          await installListedPackages(
-            localPackages,
-            targetKernel,
-            desktop: desktop,
-          );
+          await installListedPackages(localPackages, targetKernel);
         });
       }
       await Directory(at(kernelConfig)).delete(recursive: true);
@@ -286,15 +271,14 @@ class Gentoo {
       }
       await log.step('Check the installed system', () async {
         await checkInstalledSystem();
-        // Desktop distfiles and cached binpkgs are build inputs, not image
-        // content.
-        if (desktop) await removeBuildCaches();
+        // Distfiles and cached binpkgs are build inputs, not image content.
+        await removeBuildCaches();
       });
     });
 
     await log.step('Configure the guest system', () async {
-      await configureSystem(release, desktop: desktop);
-      if (overlay != null) await applyOverlay(overlay, root);
+      await configureSystem(release);
+      await applyOverlay(overlay, root);
     });
     await withMounts(() async {
       await log.step('Lock the root account', lockRootAccount);

@@ -82,7 +82,7 @@
   `EFI/systemd/systemd-bootx64.efi`) contain the installed systemd-boot binary
   and that the unified kernel image selects the GPT root partition by PARTUUID.
   Both binpkgs and binhost settings remain in the image.
-- The default minimum root partition size is 8 GiB (`--root-size-gib N`).
+- The default minimum root partition size is 16 GiB (`--root-size-gib N`).
   Local builds default to two parallel jobs (`--jobs N`). The workspace is
   created in `/var/tmp` unless `--temp-dir DIR` is set, so the output
   directory receives only the finished image.
@@ -127,12 +127,13 @@ Keep default desktop and theme settings in external Git repositories.
 branch, minus the files in its `.civilightignore`, into the staged
 `civilight` repository. See [docs/GIT_PACKAGES.md](docs/GIT_PACKAGES.md).
 
-GNOME uses GDM; Plasma uses SDDM with a KWin greeter. Both use Wayland.
+Civilight has two flavors: FrostNova (the default, built without `--src`)
+and GNOME (`--src gnome`). GNOME uses GDM. Both use Wayland.
 FrostNova uses Mir and greetd with `frostnova --greeter`. Its `overlay/etc/greetd/config.toml`
 selects tty2, and `overlay/etc/systemd/system/greetd.service.d/tty2.conf`
 replaces the packaged tty1 conflict with tty2 conflicts. The kernel and systemd console
 stay on tty1 so they do not overwrite the greeter.
-Desktop flavors install rootless Docker. The build masks the root
+All flavors install rootless Docker. The build masks the root
 `docker.service`, `docker.socket`, and `containerd.service`, allocates
 subordinate IDs for the systemd-homed UID range, and enables a per-user
 `docker.service`. CI checks a container run by the first-boot user. See
@@ -151,8 +152,7 @@ When adding a flavor, also add its login-screen check to
 ## CI and runner maintenance
 
 The [GitLab pipeline](https://gitlab.nexryai.me/ekuOS/civilight/-/pipelines)
-builds the minimal image and discovers flavors from directories immediately
-under `src/`. The `ubuntu` runner needs a trusted x86-64 Linux shell executor
+builds every flavor discovered from directories immediately under `src/`. The `ubuntu` runner needs a trusted x86-64 Linux shell executor
 with Docker access: its disposable Ubuntu 26.04 LTS container runs with
 `docker run --privileged`. GitLab Container Registry stores the builder with
 Dart and the host tools preinstalled. `discover` generates

@@ -84,6 +84,9 @@ class Binhost {
   }
 }
 
+/// The flavor built when `--src` is not given.
+const defaultFlavor = 'frostnova';
+
 class Flavor {
   Flavor(this.source, this.packages, this.binhosts, this.gitPackages);
   final Directory source;

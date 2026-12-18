@@ -6,16 +6,14 @@ import 'gentoo.dart';
 /// Guest configuration written after the packages are installed: services,
 /// first-boot setup, rootless Docker, boot files, and the locked root account.
 extension GuestConfig on Gentoo {
-  /// Write the system configuration that does not depend on a flavor, plus
-  /// the services shared by every desktop flavor.
-  Future<void> configureSystem(String release, {required bool desktop}) async {
+  /// Write the system configuration and the services shared by every
+  /// flavor.
+  Future<void> configureSystem(String release) async {
     await configureNetwork();
     await configureFirstBootAdministrator();
-    if (desktop) {
-      await configureDesktopServices();
-      if (await exists('/usr/bin/dockerd-rootless.sh')) {
-        await configureRootlessDocker(release);
-      }
+    await configureDesktopServices();
+    if (await exists('/usr/bin/dockerd-rootless.sh')) {
+      await configureRootlessDocker(release);
     }
     await configureBoot(release);
   }

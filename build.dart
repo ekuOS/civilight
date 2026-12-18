@@ -19,10 +19,10 @@ Build a Gentoo AMD64 UEFI disk image with mkosi.
   --stage3 FILE            Use a Gentoo stage3 with a detached FILE.asc signature
                            (default: latest signed LLVM/systemd multilib stage3)
   --packages FILE          Package list (default: packages.conf beside build.dart)
-  --src NAME               Add src/NAME/packages.conf and overlay (e.g. frostnova)
+  --src NAME               Flavor in src/NAME: frostnova (default) or gnome
   --output FILE            New raw image (default: out/civilight.raw)
   --temp-dir DIR           Parent for build workspaces (default: /var/tmp)
-  --root-size-gib N        Minimum ext4 root partition size (default: 8)
+  --root-size-gib N        Minimum ext4 root partition size (default: 16)
   --jobs N                 Parallel compiler jobs (default: 2)
   --portage-cache DIR      Reuse trusted distfiles and locally built packages
   --help                   Show this help
@@ -195,7 +195,7 @@ WorkspaceDirectory=workspace
 Future<void> build(Options options) async {
   final script = Platform.script;
   final jobs = options.number('--jobs', 2);
-  final rootSize = options.number('--root-size-gib', 8, minimum: 4);
+  final rootSize = options.number('--root-size-gib', 16, minimum: 4);
   final keyring = options.path('--gentoo-keyring', 'gentoo-release.gpg');
   if (!await File(keyring).exists())
     throw BuildFailure('Keyring not found: $keyring.');
@@ -204,12 +204,10 @@ Future<void> build(Options options) async {
       options.path('--packages', script.resolve('packages.conf').toFilePath()),
     ),
   );
-  final flavor = options.values['--src'] == null
-      ? null
-      : await Flavor.load(
-          options.values['--src']!,
-          Directory.fromUri(script.resolve('src/')),
-        );
+  final flavor = await Flavor.load(
+    options.values['--src'] ?? defaultFlavor,
+    Directory.fromUri(script.resolve('src/')),
+  );
   // Check this before the Portage build: mtools needs it to populate the ESP.
   final fatCodepage = await Process.run('iconv', [
     '-f',
@@ -256,11 +254,11 @@ Future<void> build(Options options) async {
 
     final initrd = File('${work.path}/initrd');
     final kernelRelease = await gentoo.install(
-      {...packages, ...?flavor?.packages}.toList(),
+      {...packages, ...flavor.packages}.toList(),
       initrd,
-      overlay: flavor?.overlay,
-      binhosts: flavor?.binhosts ?? const [],
-      gitPackages: flavor?.gitPackages ?? const [],
+      overlay: flavor.overlay,
+      binhosts: flavor.binhosts,
+      gitPackages: flavor.gitPackages,
     );
     await requireSpace(work.path, 2 * gib);
     await log.step(

@@ -23,7 +23,7 @@ Civilight links the user keyring in two places:
 
 | Processes | Link | Source |
 |---|---|---|
-| Login sessions: the console, greetd, GDM, and SDDM | `session optional pam_keyinit.so force revoke` in `/etc/pam.d/system-login` | [`config/portage/patches/sys-auth/pambase/civilight-keyinit.patch`](../config/portage/patches/sys-auth/pambase/civilight-keyinit.patch) |
+| Login sessions: the console, greetd, and GDM | `session optional pam_keyinit.so force revoke` in `/etc/pam.d/system-login` | [`config/portage/patches/sys-auth/pambase/civilight-keyinit.patch`](../config/portage/patches/sys-auth/pambase/civilight-keyinit.patch) |
 | The user manager and every user service, such as PipeWire and the desktop's background services | `KeyringMode=shared` in `/etc/systemd/system/user@.service.d/civilight-keyring.conf` | `configureFirstBootAdministrator` in [`lib/guest_config.dart`](../lib/guest_config.dart) |
 
 `pam_keyinit` creates a new session keyring for each login and links the user

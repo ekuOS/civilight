@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import '../lib/commands.dart';
+import '../lib/flavor.dart' show defaultFlavor;
 import '../lib/log.dart';
 import '../lib/portage_cache.dart';
 import '../lib/workspace.dart' show publishImage;
@@ -23,9 +24,8 @@ int buildJobs() {
 
 Directory get repository => File.fromUri(Platform.script).parent.parent;
 
-Future<Directory> artifactDirectory(String? flavor) => Directory(
-  '${repository.path}/out/ci/${flavor == null ? 'minimal' : 'flavor-$flavor'}',
-).create(recursive: true);
+Future<Directory> artifactDirectory(String flavor) =>
+    Directory('${repository.path}/out/ci/$flavor').create(recursive: true);
 
 /// The image build failed; its last output is kept for the job log.
 class BuildLogFailure extends BuildFailure {
@@ -95,7 +95,7 @@ Future<void> buildWithLog(
 }
 
 Future<void> inside(
-  String? flavor, {
+  String flavor, {
   String work = '/work',
   String source = '/src',
   String artifacts = '/artifacts',
@@ -105,8 +105,7 @@ Future<void> inside(
   final dart = Platform.resolvedExecutable;
   final loginScreen = loginScreenFor(flavor);
   final jobs = buildJobs();
-  final name = flavor ?? 'minimal';
-  log.info('Building the $name image with $jobs compile job(s).');
+  log.info('Building the $flavor image with $jobs compile job(s).');
   final timings = <(String, Duration)>[];
   Future<void> timed(
     String title,
@@ -131,7 +130,7 @@ Future<void> inside(
     final buildArgs = [
       'run',
       '$source/build.dart',
-      if (flavor != null) ...['--src', flavor, '--root-size-gib', '16'],
+      ...['--src', flavor],
       '--gentoo-keyring',
       keyring,
       '--jobs',
@@ -170,7 +169,7 @@ Future<void> inside(
         Directory(artifacts),
         loginScreen: loginScreen,
         captureSetup: true,
-        checkDocker: flavor != null,
+        checkDocker: true,
       ),
     );
     if (imageArtifact != null) {
@@ -181,7 +180,7 @@ Future<void> inside(
     }
   } finally {
     log.info('');
-    log.info('Summary for the $name image:');
+    log.info('Summary for the $flavor image:');
     for (final (title, duration) in timings) {
       log.info(
         '  ${title.padRight(32)} ${formatDuration(duration).padLeft(8)}',
@@ -207,7 +206,7 @@ Future<void> fetchReleaseKey(String work, String keyring) async {
   }
 }
 
-Future<void> inDocker(String? flavor) async {
+Future<void> inDocker(String flavor) async {
   final jobs = buildJobs();
   final repo = repository;
   final artifacts = await artifactDirectory(flavor);
@@ -273,14 +272,15 @@ Future<void> inDocker(String? flavor) async {
       '/opt/dart/bin/dart',
       '/src/ci/build_and_capture.dart',
       '--inside',
-      if (flavor != null) ...['--src', flavor],
+      '--src',
+      flavor,
     ]);
   } finally {
     await run('sudo', ['rm', '-rf', '--', work]);
   }
 }
 
-Future<void> inGitLabContainer(String? flavor) async {
+Future<void> inGitLabContainer(String flavor) async {
   try {
     await capture('unshare', ['--mount', '--pid', '--fork', 'true']);
   } on BuildFailure catch (error) {
@@ -299,9 +299,7 @@ Future<void> inGitLabContainer(String? flavor) async {
   final portageCache = Directory('/portage-cache');
   await withPortageCache(portageCache, () async {
     await requireSpace(workspace.path, 18 * gib);
-    final artifacts = await Directory(
-      '/artifacts/${flavor == null ? 'minimal' : 'flavor-$flavor'}',
-    ).create();
+    final artifacts = await Directory('/artifacts/$flavor').create();
     await run('chown', [owner, artifacts.path]);
     final work = await workspace.createTemp('civilight-ci.');
     try {
@@ -331,7 +329,7 @@ Future<void> main(List<String> args) => runScript(() async {
       'Usage: dart run ci/build_and_capture.dart [--gitlab] [--src NAME]',
     );
   }
-  final flavor = options.isEmpty ? null : options.last;
+  final flavor = options.isEmpty ? defaultFlavor : options.last;
   if (gitlab) {
     await inGitLabContainer(flavor);
   } else if (container) {

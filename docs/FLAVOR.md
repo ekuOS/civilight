@@ -3,6 +3,7 @@
 A flavor adds packages and configuration to the common Civilight image. Each
 directory directly under [`src/`](../src) is a flavor: build it with
 `dart run build.dart --src NAME`, and CI discovers it automatically.
+Without `--src`, Civilight builds the standard `frostnova` flavor.
 
 The quickest start is to copy the closest existing flavor and remove what you
 do not need:
@@ -10,7 +11,6 @@ do not need:
 | Flavor | Session | Login screen |
 |---|---|---|
 | `gnome` | GNOME Shell | GDM |
-| `plasma` | KDE Plasma | SDDM with a KWin greeter |
 | `frostnova` | FrostNova on Mir | greetd with FrostNova's greeter on tty2 |
 
 Flavor names may use lowercase letters, digits, `_`, and `-`, and must start
@@ -199,7 +199,7 @@ Add the flavor's login screen to `loginScreenFor` in
 'NAME' => LoginScreen.frostnova,
 ```
 
-Use `gdm`, `sddm`, or `frostnova` for an existing kind of login screen. A new
+Use `gdm` or `frostnova` for an existing kind of login screen. A new
 display manager needs a new `LoginScreen` value and a matching OCR check.
 
 CI builds every flavor on the GitLab runner. It creates an administrator
@@ -216,15 +216,14 @@ dart analyze
 dart run ci/flavor_matrix.dart
 ```
 
-The flavor matrix should list `flavor-NAME`. Then build and boot the image:
+The flavor matrix should list `NAME`. Then build and boot the image:
 
 ```sh
-dart run build.dart --src NAME --root-size-gib 16 --output out/NAME.raw
+dart run build.dart --src NAME --output out/NAME.raw
 dart run run.dart out/NAME.raw
 ```
 
-Desktop builds take substantially longer and need more space than the
-minimal image. See [host setup](../AGENTS.md#host-setup).
+Desktop builds take several hours on a small host. See [host setup](../AGENTS.md#host-setup).
 
 Also document user-visible features of the new flavor in the
 [README](../README.md).

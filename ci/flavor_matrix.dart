@@ -21,9 +21,8 @@ Future<void> main(List<String> args) async {
   }
   names.sort();
   final flavors = [
-    {'name': 'minimal', 'src': '', 'login': 'console'},
     for (final name in names)
-      {'name': 'flavor-$name', 'src': name, 'login': loginScreenFor(name).name},
+      {'name': name, 'src': name, 'login': loginScreenFor(name).name},
   ];
   if (gitlab) {
     final pipeline = {
@@ -39,11 +38,8 @@ Future<void> main(List<String> args) async {
               for (final file in [
                 'civilight.raw',
                 'setup.png',
-                if (flavor['login'] == 'gdm' || flavor['login'] == 'sddm')
-                  'gui.png'
-                else
-                  'login.png',
-                if (flavor['src'] == 'frostnova') 'desktop.png',
+                if (flavor['login'] == 'gdm') 'gui.png' else 'login.png',
+                if (flavor['login'] == 'frostnova') 'desktop.png',
                 'serial.log',
                 'last-screen.png',
                 'screen.txt',

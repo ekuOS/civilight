@@ -1,9 +1,19 @@
 {
   "description": "ChromeOS-like Wayland compositor and desktop shell built on Mir",
   "homepage": "https://gitlab.nexryai.me/nexryai/frostnova",
-  "license": ["MIT", "Apache-2.0", "BSD-2", "BSD", "ISC", "Unicode-3.0", "ZLIB"],
+  "license": [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2",
+    "BSD",
+    "ISC",
+    "Unicode-3.0",
+    "ZLIB"
+  ],
   "slot": "0",
-  "keywords": ["amd64"],
+  "keywords": [
+    "amd64"
+  ],
   "cargo": {
     "project": 33,
     "branch": "main",
@@ -20,20 +30,45 @@
     "sys-libs/pam",
     "x11-libs/libxkbcommon"
   ],
-  "buildDependencies": ["virtual/pkgconfig", "dev-build/cmake", "dev-build/ninja", "media-libs/glm", "dev-libs/boost"],
+  "buildDependencies": [
+    "virtual/pkgconfig",
+    "dev-build/cmake",
+    "dev-build/ninja",
+    "media-libs/glm",
+    "dev-libs/boost"
+  ],
   "install": {
-    "binaries": ["frostnova", "frostnova-files", "frostnova-terminal", "frostnova-resources", "frostnova-settings"],
-    "helpers": ["frostnova-network-helper", "frostnova-media-worker"],
+    "binaries": [
+      "frostnova",
+      "frostnova-files",
+      "frostnova-player",
+      "frostnova-preview",
+      "frostnova-text",
+      "frostnova-terminal",
+      "frostnova-resources",
+      "frostnova-settings"
+    ],
+    "helpers": [
+      "frostnova-network-helper",
+      "frostnova-media-worker"
+    ],
     "files": {
       "/usr/share/wayland-sessions/frostnova.desktop": "data/wayland-sessions/frostnova.desktop",
       "/usr/share/applications/me.nexryai.frostnova.Files.desktop": "data/applications/me.nexryai.frostnova.Files.desktop",
-      "/usr/share/applications/me.nexryai.frostnova.Terminal.desktop": "data/applications/me.nexryai.frostnova.Terminal.desktop",
       "/usr/share/icons/hicolor/scalable/apps/me.nexryai.frostnova.Files.svg": "data/icons/hicolor/scalable/apps/me.nexryai.frostnova.Files.svg",
+      "/usr/share/applications/me.nexryai.frostnova.Player.desktop": "data/applications/me.nexryai.frostnova.Player.desktop",
+      "/usr/share/icons/hicolor/scalable/apps/me.nexryai.frostnova.Player.svg": "data/icons/hicolor/scalable/apps/me.nexryai.frostnova.Player.svg",
+      "/usr/share/applications/me.nexryai.frostnova.Preview.desktop": "data/applications/me.nexryai.frostnova.Preview.desktop",
+      "/usr/share/icons/hicolor/scalable/apps/me.nexryai.frostnova.Preview.svg": "data/icons/hicolor/scalable/apps/me.nexryai.frostnova.Preview.svg",
+      "/usr/share/applications/me.nexryai.frostnova.Text.desktop": "data/applications/me.nexryai.frostnova.Text.desktop",
+      "/usr/share/icons/hicolor/scalable/apps/me.nexryai.frostnova.Text.svg": "data/icons/hicolor/scalable/apps/me.nexryai.frostnova.Text.svg",
+      "/usr/share/applications/me.nexryai.frostnova.Terminal.desktop": "data/applications/me.nexryai.frostnova.Terminal.desktop",
       "/usr/share/icons/hicolor/scalable/apps/me.nexryai.frostnova.Terminal.svg": "data/icons/hicolor/scalable/apps/me.nexryai.frostnova.Terminal.svg",
       "/usr/share/applications/me.nexryai.frostnova.Resources.desktop": "data/applications/me.nexryai.frostnova.Resources.desktop",
-      "/usr/share/applications/me.nexryai.frostnova.Settings.desktop": "data/applications/me.nexryai.frostnova.Settings.desktop",
       "/usr/share/icons/hicolor/scalable/apps/me.nexryai.frostnova.Resources.svg": "data/icons/hicolor/scalable/apps/me.nexryai.frostnova.Resources.svg",
+      "/usr/share/applications/me.nexryai.frostnova.Settings.desktop": "data/applications/me.nexryai.frostnova.Settings.desktop",
       "/usr/share/icons/hicolor/scalable/apps/me.nexryai.frostnova.Settings.svg": "data/icons/hicolor/scalable/apps/me.nexryai.frostnova.Settings.svg",
+      "/usr/share/applications/frostnova-mimeapps.list": "data/applications/frostnova-mimeapps.list",
       "/usr/share/xdg-desktop-portal/frostnova-portals.conf": "data/xdg-desktop-portal/frostnova-portals.conf",
       "/usr/share/xdg-desktop-portal/portals/frostnova.portal": "data/xdg-desktop-portal/portals/frostnova.portal",
       "/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.frostnova.service": "data/dbus-1/services/org.freedesktop.impl.portal.desktop.frostnova.service",

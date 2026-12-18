@@ -5,6 +5,7 @@ String renderCargoEbuild(
   String archive,
   String directory,
   List<String> crates,
+  List<String> downloads,
 ) {
   final cargo = data['cargo'] as Map<String, dynamic>;
   String quote(String value) => "'${value.replaceAll("'", "'\\''")}'";
@@ -18,6 +19,7 @@ String renderCargoEbuild(
     ..writeln('HOMEPAGE=${quote(data['homepage'] as String)}')
     ..writeln('SRC_URI=${quote('$source -> $archive')}')
     ..writeln(r'SRC_URI+=" ${CARGO_CRATE_URIS}"')
+    ..writeln('SRC_URI+=${quote(downloads.map((uri) => ' $uri').join())}')
     ..writeln('S="\${WORKDIR}/"${quote(directory)}')
     ..writeln('LICENSE=${quote(list('license'))}')
     ..writeln('SLOT=${quote(data['slot'] as String)}')
@@ -26,12 +28,23 @@ String renderCargoEbuild(
     ..writeln(r'DEPEND="${RDEPEND}"')
     ..writeln('BDEPEND+=${quote(' ${list('buildDependencies')}')}')
     ..writeln(r'''
+src_prepare() {
+	default
+	# Build scripts fetch their pinned archives with curl; serve them from
+	# DISTDIR instead (see files/offline-curl).
+	mkdir -p "${T}/offline-bin" || die
+	sed "s|@DISTDIR@|${DISTDIR}|" "${FILESDIR}/offline-curl" \
+		> "${T}/offline-bin/curl" || die
+	chmod +x "${T}/offline-bin/curl" || die
+}
+
 src_configure() {
 	cargo_src_configure --locked --workspace
 	cmake -S workers/media -B target/media -G Ninja -DCMAKE_CXX_COMPILER=clang++ || die
 }
 
 src_compile() {
+	local -x PATH="${T}/offline-bin:${PATH}"
 	cargo_src_compile
 	cmake --build target/media --parallel "$(makeopts_jobs)" || die
 	cp target/media/frostnova-media-worker "$(cargo_target_dir)/" || die

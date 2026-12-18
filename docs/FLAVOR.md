@@ -68,7 +68,11 @@ Civilight logs the commit and derives the package version from its UTC
 timestamp and short hash, as for [Git packages](GIT_PACKAGES.md).
 It fetches the archive by commit, checks the crates against that tree's
 `Cargo.lock`, and generates the Manifest and ebuild in the guest. Cargo
-builds offline. The recipe is `src/frostnova/frostnova.ebuild.json`.
+builds offline. Archives that a `build.rs` pins with a URL and SHA-256, such
+as Scintilla and Lexilla for FrostNova Text, become verified distfiles; a
+generated `curl` stand-in serves them to the build script from `DISTDIR`.
+The statically linked picture worker is not built.
+The recipe is `src/frostnova/frostnova.ebuild.json`.
 
 If Cloudflare Access protects the GitLab archive endpoint, use the GitLab
 API reverse proxy on the build host:

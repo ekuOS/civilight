@@ -172,7 +172,9 @@ three days. Manually dispatch with `upload_image` enabled to publish the
 verified `civilight.raw.zst` for one day.
 
 Actions caches up to 2 GiB of locally built Portage binary packages per
-flavor and cache entry. Distfiles and build workspaces stay on the runner.
+flavor and cache entry. A separate cache stores FrostNova's pinned
+build-script archives, which are checked against the upstream SHA-256 on
+every build. Other distfiles and build workspaces stay on the runner.
 Portage checks USE flags and dependencies before reusing a package. The
 cache key includes build inputs; see [docs/HARDENING.md](docs/HARDENING.md)
 for changes that require a cache version bump.

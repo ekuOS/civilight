@@ -72,6 +72,15 @@ jobs:
           path: /var/tmp/civilight-portage/binpkgs
           key: portage-v1-${{ matrix.src }}-${{ needs.discover.outputs.portage-key }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: portage-v1-${{ matrix.src }}-${{ needs.discover.outputs.portage-key }}-
+      - name: Restore FrostNova build-script archives
+        if: matrix.src == 'frostnova'
+        id: frostnova-archives
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: /var/tmp/civilight-portage/distfiles/frostnova-*
+          key: frostnova-archives-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: frostnova-archives-v1-
       - name: Build and verify the image in QEMU
         env:
           FLAVOR: ${{ matrix.src }}
@@ -84,6 +93,13 @@ jobs:
         with:
           path: /var/tmp/civilight-portage/binpkgs
           key: ${{ steps.portage.outputs.cache-primary-key }}
+      - name: Save FrostNova build-script archives
+        if: ${{ !cancelled() && steps.frostnova-archives.outcome == 'success' && steps.frostnova-archives.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: /var/tmp/civilight-portage/distfiles/frostnova-*
+          key: ${{ steps.frostnova-archives.outputs.cache-primary-key }}
       - name: Upload build and boot diagnostics
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7

@@ -296,6 +296,9 @@ Future<void> inDocker(String flavor) async {
         artifacts.path,
         if (cache != null && await Directory('${cache.path}/binpkgs').exists())
           '${cache.path}/binpkgs',
+        if (cache != null &&
+            await Directory('${cache.path}/distfiles').exists())
+          '${cache.path}/distfiles',
       ]);
     } finally {
       await run('sudo', ['rm', '-rf', '--', work]);

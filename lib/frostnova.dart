@@ -6,6 +6,11 @@ import 'commands.dart';
 import 'git_package.dart';
 import 'log.dart';
 
+const _archiveMirrors = {
+  'https://www.scintilla.org/scintilla570.tgz': 'https://downloads.sourceforge.net/project/scintilla/scintilla/5.7.0/scintilla570.tgz',
+  'https://www.scintilla.org/lexilla560.tgz': 'https://downloads.sourceforge.net/project/scintilla/lexilla/5.6.0/lexilla560.tgz',
+};
+
 /// Resolve the branch once, then use that exact tree for both Cargo and Portage.
 Future<void> stageFrostnova(
   File recipe,
@@ -113,7 +118,13 @@ Future<void> stageFrostnova(
       archive,
       directory,
       [for (final (name, release, _) in crates) '$name@$release'],
-      [for (final (url, filename, _) in downloads) '$url -> $filename'],
+      [
+        for (final (url, filename, _) in downloads) ...[
+          '$url -> $filename',
+          if (_archiveMirrors[url] case final String mirror)
+            '$mirror -> $filename',
+        ],
+      ],
     );
     await File('${package.path}/frostnova-$version.ebuild')
         .writeAsString(ebuild);
@@ -205,7 +216,14 @@ Future<String> _fetchVerified(
   final cached = File('${distfiles.path}/$filename');
   if (!await cached.exists() || await _hash('sha256sum', cached) != checksum) {
     final temp = File('${scratch.path}/$filename');
-    await download(url, temp.path);
+    try {
+      await download(url, temp.path);
+    } on CommandFailure catch (error) {
+      final mirror = _archiveMirrors[url];
+      if (mirror == null) rethrow;
+      log.warn('${error.message} Trying $mirror');
+      await download(mirror, temp.path);
+    }
     if (await _hash('sha256sum', temp) != checksum) {
       throw BuildFailure('SHA-256 mismatch: $filename from $url');
     }

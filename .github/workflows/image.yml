@@ -1,0 +1,98 @@
+name: Build and boot Civilight
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      upload_image:
+        description: Upload the verified, compressed disk image
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: civilight-image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  discover:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.discover.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.14.1
+      - run: dart analyze
+      - run: dart run test/portage_cache_test.dart
+      - id: discover
+        run: dart run ci/flavor_matrix.dart
+
+  image:
+    needs: discover
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    name: Build and boot ${{ matrix.src }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      CIVILIGHT_BUILD_JOBS: "4"
+      CIVILIGHT_CI_PORTAGE_CACHE: /var/tmp/civilight-portage
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.14.1
+      - name: Make room for the Gentoo build
+        run: |
+          sudo rm -rf -- /usr/share/dotnet /usr/local/lib/android /opt/ghc "$RUNNER_TOOL_CACHE/CodeQL"
+          mkdir -p "$CIVILIGHT_CI_PORTAGE_CACHE/binpkgs"
+          df -h /var/tmp /mnt
+      - name: Restore Portage binary packages
+        id: portage
+        uses: actions/cache/restore@v5
+        with:
+          path: /var/tmp/civilight-portage/binpkgs
+          key: portage-v1-${{ matrix.src }}-${{ hashFiles('config/**', 'src/**', 'lib/**', 'build.dart', 'packages.conf') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: portage-v1-${{ matrix.src }}-${{ hashFiles('config/**', 'src/**', 'lib/**', 'build.dart', 'packages.conf') }}-
+      - name: Build and verify the image in QEMU
+        env:
+          FLAVOR: ${{ matrix.src }}
+          CIVILIGHT_CI_UPLOAD_IMAGE: ${{ inputs.upload_image && 'true' || 'false' }}
+        run: dart run ci/build_and_capture.dart --src "$FLAVOR"
+      - name: Save Portage binary packages
+        if: ${{ !cancelled() && steps.portage.outcome == 'success' && steps.portage.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' }}
+        uses: actions/cache/save@v5
+        with:
+          path: /var/tmp/civilight-portage/binpkgs
+          key: ${{ steps.portage.outputs.cache-primary-key }}
+      - name: Upload build and boot diagnostics
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.src }}-diagnostics
+          path: |
+            out/ci/${{ matrix.src }}/*.png
+            out/ci/${{ matrix.src }}/serial.log
+            out/ci/${{ matrix.src }}/screen.txt
+            out/ci/${{ matrix.src }}/build.log.gz
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Upload the verified disk image
+        if: ${{ success() && inputs.upload_image }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: civilight-${{ matrix.src }}
+          path: out/ci/${{ matrix.src }}/civilight.raw.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1

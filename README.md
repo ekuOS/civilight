@@ -45,7 +45,7 @@ FrostNova's `main` branch. Preview and Files decode pictures in-process
 because the static picture worker is not built.
 Sign in through FrostNova's graphical greeter. Screen sharing uses FrostNova's consent dialog
 through xdg-desktop-portal-wlr. See [the flavor guide](docs/FLAVOR.md#frostnova-source)
-for building through a GitLab API proxy.
+for how the FrostNova source is staged.
 
 Both flavors include Docker in rootless mode. The root Docker and
 containerd daemons are disabled; the account created by the first-boot wizard
@@ -76,11 +76,15 @@ sudo dd if=out/civilight.raw of=/dev/sdX bs=16M status=progress conv=fsync
 
 Boot in UEFI mode with Secure Boot disabled. Kernel and systemd startup
 messages appear on the screen (tty1). All images, including
-images downloaded from GitLab CI, start with a console wizard to create an
+images downloaded from GitHub Actions, start with a console wizard to create an
 administrator with an fscrypt-encrypted home. Sign in with that account and
 use its password for `sudo` (sudo-rs). The wizard adds it to the `wheel` group.
 Direct root login is disabled. If setup is skipped or interrupted, complete
 the wizard when it reappears. The root filesystem grows on larger drives,
 and Ethernet uses DHCP by default.
+
+On [GitHub Actions](https://github.com/ekuOS/civilight/actions/workflows/image.yml),
+run **Build and boot Civilight** with `upload_image` enabled to download a
+verified `civilight.raw.zst`. Extract it with `zstd -d civilight.raw.zst`.
 
 See [AGENTS.md](AGENTS.md) for build internals, flavor development, and CI.

@@ -15,33 +15,57 @@ Future<void> stageFrostnova(
   final data = jsonDecode(await recipe.readAsString()) as Map<String, dynamic>;
   final cargo = data['cargo'] as Map<String, dynamic>;
   final branch = cargo['branch'] as String;
-  final project = '/projects/${cargo['project']}/repository';
-  final canonical = '${Uri.parse(data['homepage']).origin}/api/v4';
-  final proxy = Platform.environment['CIVILIGHT_GITLAB_API_URL'];
-  final api = proxy == null || proxy.isEmpty
-      ? canonical
-      : proxy.replaceFirst(RegExp(r'/$'), '');
+  final url = cargo['repository'] as String;
   await distfiles.create(recursive: true);
   await package.create(recursive: true);
   final scratch = await distfiles.createTemp('.frostnova-');
   try {
-    final ref = File('${scratch.path}/branch.json');
-    await download(
-      '$api$project/branches/${Uri.encodeComponent(branch)}',
-      ref.path,
+    final clone = '${scratch.path}/clone';
+    await log.step(
+      'Clone FrostNova from $url',
+      () => run('git', [
+        'clone',
+        '--quiet',
+        '--no-checkout',
+        '--single-branch',
+        '--depth',
+        '1',
+        '--branch',
+        branch,
+        '--',
+        url,
+        clone,
+      ]),
     );
-    final head = jsonDecode(await ref.readAsString())['commit'];
-    final commit = head['id'] as String;
-    if (!RegExp(r'^[0-9a-f]{40}$').hasMatch(commit)) {
-      throw const BuildFailure('Invalid FrostNova Git commit.');
-    }
-    final version = gitVersion(DateTime.parse(head['committed_date']), commit);
+    final commit = await capture('git', [
+      '-C',
+      clone,
+      'rev-parse',
+      '--verify',
+      'HEAD^{commit}',
+    ]);
+    final timestamp = await capture('git', [
+      '-C',
+      clone,
+      'show',
+      '-s',
+      '--format=%cI',
+      commit,
+    ]);
+    final version = gitVersion(DateTime.parse(timestamp), commit);
     log.info('FrostNova $branch at $commit (version $version)');
-    final endpoint = '$project/archive.tar.gz?sha=$commit';
-    final archive = 'frostnova-$commit.tar.gz';
-    final directory = 'frostnova-$commit-$commit';
+    final directory = 'frostnova-$commit';
+    final archive = '$directory.tar.gz';
     final source = File('${scratch.path}/$archive');
-    await download('$api$endpoint', source.path);
+    await run('git', [
+      '-C',
+      clone,
+      'archive',
+      '--format=tar.gz',
+      '--prefix=$directory/',
+      '--output=${source.path}',
+      commit,
+    ]);
     final lock = await capture('tar', [
       '-xOf',
       source.path,
@@ -49,8 +73,7 @@ Future<void> stageFrostnova(
     ]);
     final crates = lockedCrates(lock);
     final downloads = await buildScriptDownloads(source);
-    final lines = [await _manifestLine(source)];
-    await source.rename('${distfiles.path}/$archive');
+    final lines = <String>[];
     for (final (url, filename, checksum) in downloads) {
       log.info('Build-script download: $url');
       lines.add(
@@ -79,12 +102,14 @@ Future<void> stageFrostnova(
     await File('${package.path}/Manifest')
         .writeAsString('${lines.join('\n')}\n');
     final files = await Directory('${package.path}/files').create();
+    // The Git proxy does not serve prebuilt archives. Store our archive
+    // with the ebuild so it can also be unpacked after the distfile cache is gone.
+    await source.copy('${files.path}/$archive');
     await File('${files.path}/offline-curl').writeAsString(
       offlineCurl({for (final (url, filename, _) in downloads) url: filename}),
     );
     final ebuild = renderCargoEbuild(
       data,
-      '$canonical$endpoint',
       archive,
       directory,
       [for (final (name, release, _) in crates) '$name@$release'],

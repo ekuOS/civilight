@@ -62,29 +62,18 @@ The snapshot revision and checksum are set in `installGuruPackages` in
 
 ### FrostNova source
 
-Each FrostNova build resolves the head of the `main` branch of
-[`nexryai/frostnova`](https://gitlab.nexryai.me/nexryai/frostnova) once.
+Each FrostNova build shallow-clones the `main` branch of
+[`nexryai/frostnova`](https://gitlab.nexryai.me/nexryai/frostnova) through
+`https://gitlab-public-proxy.nexryai.me/nexryai/frostnova.git`.
 Civilight logs the commit and derives the package version from its UTC
 timestamp and short hash, as for [Git packages](GIT_PACKAGES.md).
-It fetches the archive by commit, checks the crates against that tree's
-`Cargo.lock`, and generates the Manifest and ebuild in the guest. Cargo
-builds offline. Archives that a `build.rs` pins with a URL and SHA-256, such
+It archives that commit, checks the crates against the tree's `Cargo.lock`,
+and places the archive alongside the generated ebuild in the staged
+repository. Cargo builds offline. Archives that a `build.rs` pins with a URL and SHA-256, such
 as Scintilla and Lexilla for FrostNova Text, become verified distfiles; a
 generated `curl` stand-in serves them to the build script from `DISTDIR`.
 The statically linked picture worker is not built.
 The recipe is `src/frostnova/frostnova.ebuild.json`.
-
-If Cloudflare Access protects the GitLab archive endpoint, use the GitLab
-API reverse proxy on the build host:
-
-```sh
-CIVILIGHT_GITLAB_API_URL=http://127.0.0.1:8081/api/v4 \
-  dart run build.dart --src frostnova
-```
-
-GitLab CI uses the runner's Tailscale endpoint
-`https://rosmontis.tail4a895a.ts.net/api/v4` by default.
-Set `CIVILIGHT_GITLAB_API_URL` to override it.
 
 ### Portage settings
 
@@ -206,10 +195,10 @@ Add the flavor's login screen to `loginScreenFor` in
 Use `gdm` or `frostnova` for an existing kind of login screen. A new
 display manager needs a new `LoginScreen` value and a matching OCR check.
 
-CI builds every flavor on the GitLab runner. It creates an administrator
+GitHub Actions builds every flavor on its own standard Ubuntu runner.
+It creates an administrator
 in the first-boot wizard, captures `setup.png` and the login screen, and checks
 the administrator login, sudo, and the root lock over a serial console.
-Image builds run one at a time.
 
 ## Check the flavor
 

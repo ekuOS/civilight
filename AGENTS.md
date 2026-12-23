@@ -6,7 +6,7 @@
 - Make frequent, small, coherent signed commits (`git commit -S`). Keep unrelated changes in separate commits. Push each commit as part of the same task; do not leave it local unless the user asks you not to push.
 - Keep scripts and ad hoc checks from writing scratch data beside or inside the checkout. Use `/var/tmp` (or `mktemp -d` under it) for temporary workspaces and remove them afterwards; only finished outputs belong in the ignored `out/` directory.
 - `gitlab.nexryai.me` is protected by Cloudflare Access. Use `http://127.0.0.1:8081/api/v4/…` for GitLab API requests. The local proxy is a reverse proxy: replace the URL base instead of passing it to `curl --proxy`.
-- The GitLab runner has 10 CPU cores and 16 GB of RAM. Run at most one Gentoo image build at a time, with `MAKEOPTS=-j6` (`CIVILIGHT_BUILD_JOBS=6`). Lower compiler parallelism to `-j4`, `-j2`, or `-j1` if memory pressure appears. Do not run multiple Portage package builds in parallel on this runner.
+- Run one Gentoo image build per runner. GitHub Actions uses `MAKEOPTS=-j4` (`CIVILIGHT_BUILD_JOBS=4`) on standard Ubuntu runners. Lower compiler parallelism if memory pressure appears. Do not run multiple Portage package builds in parallel on the same runner.
 - After every push, monitor the CI runs for the pushed commit until they finish. Report the results, link to the runs and relevant artifacts, and investigate any failures.
 
 ## Host setup
@@ -151,42 +151,28 @@ When adding a flavor, also add its login-screen check to
 
 ## CI and runner maintenance
 
-The [GitLab pipeline](https://gitlab.nexryai.me/ekuOS/civilight/-/pipelines)
-builds every flavor discovered from directories immediately under `src/`. The `ubuntu` runner needs a trusted x86-64 Linux shell executor
-with Docker access: its disposable Ubuntu 26.04 LTS container runs with
-`docker run --privileged`. GitLab Container Registry stores the builder with
-Dart and the host tools preinstalled. `discover` generates
-`builder.Dockerfile` for `prepare-builder`, which uses the SHA-256 of
-`ci/builder_image.dart` as the registry tag suffix. It pulls an existing
-image, or builds and pushes it on a cache miss; flavor jobs only pull it.
-To refresh the base image or package set, update the generator or remove
-the corresponding registry tag. The runner host does not need
-Dart or build packages installed. Allow at least 18 GiB free in Docker
-storage and up to 12 hours per image job. Adjust the runner's compile job
-count in [ci/flavor_matrix.dart](ci/flavor_matrix.dart) if memory is tight.
+The [GitHub Actions workflow](.github/workflows/image.yml) runs on pushes to
+`main` and on manual dispatch. It analyzes the Dart code, tests Portage cache
+maintenance, and discovers flavors from directories directly under `src/`.
+Each flavor runs on a separate standard `ubuntu-24.04` hosted runner, which
+is free for this public repository. Each runner removes unused preinstalled
+SDKs to make disk space and builds the Ubuntu 26.04 container recipe from
+`ci/builder_image.dart`. The builder needs an 18 GiB workspace and runs in a
+privileged container for mkosi and the private build namespaces. Hosted jobs
+have a six-hour limit.
 
-Each image boots in QEMU with UEFI and NVMe. A successful login-screen check
-publishes `civilight.raw`, the screenshot, and diagnostic logs. Failed checks
-upload available logs and the last screenshot, but not the image. CI saves
+The FrostNova build clones the Git repository through its public reverse
+proxy. Each image boots in QEMU with UEFI and NVMe. CI saves
 `setup.png` before creating a disposable administrator, then captures the
 login screen and verifies the administrator login, sudo, and root lock over
 a serial console. QEMU uses a temporary disk overlay, so published images
 still prompt for setup. Job traces include separate build, verification,
-and artifact staging times.
+and optional image compression times. Screenshots and logs are kept for
+three days. Manually dispatch with `upload_image` enabled to publish the
+verified `civilight.raw.zst` for one day.
 
-Jobs on the same Docker host share `civilight-portage-v2-<project-id>` for
-distfiles and locally compiled packages, not workspaces or credentials.
-Portage writes completed binpkgs directly to the cache and reuses only those
-with compatible USE flags and dependencies. Between jobs, the cache retains
-the newest complete version per package, repository, and primary SLOT,
-including same-version variants, and lets Portage reindex after pruning.
-It also trims the oldest entries above 64 GiB for binpkgs or 128 GiB for
-distfiles; these are between-job budgets, not filesystem quotas.
-
-Keep the cache volume on a trusted runner. To reset it, remove it only when
-no image jobs are running; the next job recreates it. Bump the cache version
-in `.gitlab/image.yml` when changing the build profile, toolchain ABI,
-or build flags in ways Portage cannot detect.
-
-The [GitHub Actions configuration](.github/workflows/image.yml) is also in
-the repository.
+Actions caches up to 2 GiB of locally built Portage binary packages per
+flavor and cache entry. Distfiles and build workspaces stay on the runner.
+Portage checks USE flags and dependencies before reusing a package. The
+cache key includes build inputs; see [docs/HARDENING.md](docs/HARDENING.md)
+for changes that require a cache version bump.

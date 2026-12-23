@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../lib/log.dart';
+
 const dartImage = 'docker.io/library/dart:3.14.1';
 const builderBase = 'docker.io/library/ubuntu:26.04';
 
@@ -35,6 +37,7 @@ const ubuntuPackages = [
   'udev',
   'util-linux',
   'xz-utils',
+  'zstd',
 ];
 
 String builderDockerfile() {
@@ -54,4 +57,4 @@ RUN $apt
 ''';
 }
 
-void main() => stdout.write(builderDockerfile());
+Future<void> main() => runScript(() async => stdout.write(builderDockerfile()));

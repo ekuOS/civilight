@@ -15,18 +15,18 @@ final _cpv = RegExp(
 
 Future<void> withPortageCache(
   Directory cache,
-  Future<void> Function() action,
-) async {
+  Future<void> Function() action, {
+  int binpkgBudget = 64 * gib,
+}) async {
   final lock = await File('${cache.path}/.lock').open(mode: FileMode.append);
   try {
-    // GitLab can release its resource group before a canceled container exits.
     log.info('Waiting for exclusive access to the Portage cache.');
     await lock.lock(FileLock.blockingExclusive);
-    await maintainPortageCache(cache);
+    await maintainPortageCache(cache, binpkgBudget: binpkgBudget);
     try {
       await action();
     } finally {
-      await maintainPortageCache(cache);
+      await maintainPortageCache(cache, binpkgBudget: binpkgBudget);
     }
   } finally {
     await lock.close();

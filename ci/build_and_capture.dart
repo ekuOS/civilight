@@ -5,7 +5,6 @@ import '../lib/commands.dart';
 import '../lib/flavor.dart' show defaultFlavor;
 import '../lib/log.dart';
 import '../lib/portage_cache.dart';
-import '../lib/workspace.dart' show publishImage;
 import 'builder_image.dart' show builderDockerfile;
 import 'capture_login.dart';
 
@@ -96,25 +95,21 @@ Future<void> buildWithLog(
 
 Future<void> inside(
   String flavor, {
-  String work = '/work',
-  String source = '/src',
-  String artifacts = '/artifacts',
-  File? imageArtifact,
   String? portageCache,
+  bool uploadImage = false,
 }) async {
+  const work = '/work';
+  const source = '/src';
+  const artifacts = '/artifacts';
   final dart = Platform.resolvedExecutable;
   final loginScreen = loginScreenFor(flavor);
   final jobs = buildJobs();
   log.info('Building the $flavor image with $jobs compile job(s).');
   final timings = <(String, Duration)>[];
-  Future<void> timed(
-    String title,
-    Future<void> Function() action, {
-    bool collapsed = false,
-  }) async {
+  Future<void> timed(String title, Future<void> Function() action) async {
     final timer = Stopwatch()..start();
     try {
-      await log.step(title, action, section: true, collapsed: collapsed);
+      await log.step(title, action, section: true);
     } finally {
       timings.add((title, timer.elapsed));
     }
@@ -135,19 +130,17 @@ Future<void> inside(
       keyring,
       '--jobs',
       '$jobs',
+      '--temp-dir',
+      work,
       if (portageCache != null) ...['--portage-cache', portageCache],
       '--output',
       image.path,
     ];
     try {
-      // The package list is long; failures are printed after the section.
-      await timed('Build the image', collapsed: true, () async {
-        if (imageArtifact != null) {
-          await buildWithLog(dart, buildArgs, artifacts);
-        } else {
-          await run(dart, buildArgs);
-        }
-      });
+      await timed(
+        'Build the image',
+        () => buildWithLog(dart, buildArgs, artifacts),
+      );
     } on BuildLogFailure catch (failure) {
       if (failure.errors.isNotEmpty) {
         log.info('Compiler errors in the build log:');
@@ -172,10 +165,18 @@ Future<void> inside(
         checkDocker: true,
       ),
     );
-    if (imageArtifact != null) {
+    if (uploadImage) {
       await timed(
-        'Stage the image artifact',
-        () => publishImage(image, imageArtifact),
+        'Compress the verified image',
+        () => run('zstd', [
+          '-T2',
+          '-3',
+          '--force',
+          '-o',
+          '$artifacts/civilight.raw.zst',
+          '--',
+          image.path,
+        ]),
       );
     }
   } finally {
@@ -210,8 +211,12 @@ Future<void> inDocker(String flavor) async {
   final jobs = buildJobs();
   final repo = repository;
   final artifacts = await artifactDirectory(flavor);
+  final owner = '${await capture('id', ['-u'])}:${await capture('id', ['-g'])}';
+  final cachePath = Platform.environment['CIVILIGHT_CI_PORTAGE_CACHE'];
+  final cache = cachePath == null ? null : Directory(cachePath).absolute;
+  await cache?.create(recursive: true);
   final workspace = Platform.environment['CIVILIGHT_CI_WORKSPACE'];
-  final temp = Platform.environment['RUNNER_TEMP'] ?? Directory.systemTemp.path;
+  final temp = Platform.environment['RUNNER_TEMP'] ?? '/var/tmp';
   // Hosted runners may have a separate, larger temporary disk mounted on /mnt.
   String? parent;
   for (final path in {if (workspace != null) workspace, '/mnt', temp}) {
@@ -236,7 +241,7 @@ Future<void> inDocker(String flavor) async {
     '$parent/civilight-ci.XXXXXXXX',
   ]);
   try {
-    final recipe = await Directory.systemTemp.createTemp('civilight-builder-');
+    final recipe = await Directory(temp).createTemp('civilight-builder-');
     final String builder;
     try {
       final iid = '${recipe.path}/image-id';
@@ -259,7 +264,13 @@ Future<void> inDocker(String flavor) async {
       '--env',
       '$jobsVariable=$jobs',
       '--env',
-      'CIVILIGHT_GITLAB_API_URL',
+      'CIVILIGHT_CI_UPLOAD_IMAGE',
+      '--env',
+      'GITHUB_ACTIONS',
+      if (cache != null) ...[
+        '--mount',
+        'type=bind,src=${cache.path},dst=/portage-cache',
+      ],
       '--mount',
       'type=bind,src=${repo.path},dst=/src,readonly',
       '--mount',
@@ -276,64 +287,51 @@ Future<void> inDocker(String flavor) async {
       flavor,
     ]);
   } finally {
-    await run('sudo', ['rm', '-rf', '--', work]);
+    try {
+      await run('sudo', [
+        'chown',
+        '-R',
+        owner,
+        '--',
+        artifacts.path,
+        if (cache != null && await Directory('${cache.path}/binpkgs').exists())
+          '${cache.path}/binpkgs',
+      ]);
+    } finally {
+      await run('sudo', ['rm', '-rf', '--', work]);
+    }
   }
 }
 
-Future<void> inGitLabContainer(String flavor) async {
-  try {
-    await capture('unshare', ['--mount', '--pid', '--fork', 'true']);
-  } on BuildFailure catch (error) {
-    throw BuildFailure(
-      'The ubuntu Docker runner must allow mount and PID namespaces '
-      '(run the Ubuntu build container in privileged mode). $error',
-    );
-  }
-  final owner = Platform.environment['CIVILIGHT_ARTIFACT_OWNER'];
-  if (owner == null || !RegExp(r'^\d+:\d+$').hasMatch(owner)) {
-    throw const BuildFailure(
-      'CIVILIGHT_ARTIFACT_OWNER must be a UID:GID pair.',
-    );
-  }
-  final workspace = Directory('/var/tmp');
+Future<void> inContainer(String flavor) async {
   final portageCache = Directory('/portage-cache');
-  await withPortageCache(portageCache, () async {
-    await requireSpace(workspace.path, 18 * gib);
-    final artifacts = await Directory('/artifacts/$flavor').create();
-    await run('chown', [owner, artifacts.path]);
-    final work = await workspace.createTemp('civilight-ci.');
-    try {
-      await inside(
-        flavor,
-        work: work.path,
-        source: repository.path,
-        artifacts: artifacts.path,
-        imageArtifact: File('${artifacts.path}/civilight.raw'),
-        portageCache: portageCache.path,
-      );
-    } finally {
-      await run('chown', ['-R', owner, artifacts.path]);
-    }
-  });
+  final hasCache = await portageCache.exists();
+  Future<void> build() => inside(
+    flavor,
+    portageCache: hasCache ? portageCache.path : null,
+    uploadImage: Platform.environment['CIVILIGHT_CI_UPLOAD_IMAGE'] == 'true',
+  );
+  if (hasCache) {
+    await withPortageCache(portageCache, build, binpkgBudget: 2 * gib);
+  } else {
+    await build();
+  }
 }
 
 Future<void> main(List<String> args) => runScript(() async {
   final container = args.isNotEmpty && args.first == '--inside';
-  final gitlab = args.isNotEmpty && args.first == '--gitlab';
-  final options = container || gitlab ? args.sublist(1) : args;
+  final options = container ? args.sublist(1) : args;
   if (options.isNotEmpty &&
       (options.length != 2 ||
           options.first != '--src' ||
           !RegExp(r'^[a-z0-9][a-z0-9_-]*$').hasMatch(options.last))) {
     throw const BuildFailure(
-      'Usage: dart run ci/build_and_capture.dart [--gitlab] [--src NAME]',
+      'Usage: dart run ci/build_and_capture.dart [--src NAME]',
     );
   }
   final flavor = options.isEmpty ? defaultFlavor : options.last;
-  if (gitlab) {
-    await inGitLabContainer(flavor);
-  } else if (container) {
-    await inside(flavor);
+  if (container) {
+    await inContainer(flavor);
   } else {
     await inDocker(flavor);
   }

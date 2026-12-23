@@ -15,7 +15,7 @@
     "amd64"
   ],
   "cargo": {
-    "project": 33,
+    "repository": "https://gitlab-public-proxy.nexryai.me/nexryai/frostnova.git",
     "branch": "main",
     "rustMinVersion": "1.89.0"
   },

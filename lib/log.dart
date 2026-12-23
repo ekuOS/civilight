@@ -6,7 +6,7 @@ import 'commands.dart';
 /// Console output shared by the build, CI, and launcher scripts.
 ///
 /// Steps print `==> Title` when they start and `    done in 2m05s` when they
-/// finish, so long logs can be scanned by their headings. Inside GitLab CI,
+/// finish, so long logs can be scanned by their headings. In GitHub Actions,
 /// top-level steps also become collapsible sections in the job log.
 final log = Log._();
 
@@ -14,13 +14,11 @@ class Log {
   Log._();
 
   final _steps = <String>[];
-  var _sections = 0;
 
   /// The steps that were running when an error was first thrown.
   final _failedIn = Expando<List<String>>('failed steps');
 
-  /// GitLab sets GITLAB_CI; .gitlab/image.yml passes it into the builder.
-  bool get _gitlab => Platform.environment['GITLAB_CI'] == 'true';
+  bool get _actions => Platform.environment['GITHUB_ACTIONS'] == 'true';
 
   String get _indent => '    ' * _steps.length;
 
@@ -44,21 +42,14 @@ class Log {
 
   /// Run [action] as a named step and report its duration.
   ///
-  /// Set [section] for top-level CI steps; in GitLab they become sections
-  /// of the job log, folded away when [collapsed].
+  /// Set [section] to group a top-level step in the Actions log.
   Future<T> step<T>(
     String title,
     Future<T> Function() action, {
     bool section = false,
-    bool collapsed = false,
   }) async {
-    final id = 'civilight_${++_sections}';
-    final collapsible = section && _gitlab;
-    if (collapsible) {
-      stdout.write(
-        '\x1b[0Ksection_start:${_now()}:$id[collapsed=$collapsed]\r\x1b[0K',
-      );
-    }
+    final collapsible = section && _actions;
+    if (collapsible) stdout.writeln('::group::$title');
     stdout.writeln('$_indent==> $title');
     _steps.add(title);
     final timer = Stopwatch()..start();
@@ -75,13 +66,9 @@ class Log {
       );
       rethrow;
     } finally {
-      if (collapsible) {
-        stdout.write('\x1b[0Ksection_end:${_now()}:$id\r\x1b[0K');
-      }
+      if (collapsible) stdout.writeln('::endgroup::');
     }
   }
-
-  int _now() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 }
 
 /// Format a duration as `1h02m03s`, `2m05s`, or `7s`.

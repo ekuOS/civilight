@@ -1,7 +1,6 @@
 /// Render the offline FrostNova workspace build for the resolved Git tree.
 String renderCargoEbuild(
   Map<String, dynamic> data,
-  String source,
   String archive,
   String directory,
   List<String> crates,
@@ -17,8 +16,7 @@ String renderCargoEbuild(
     ..writeln('inherit cargo xdg')
     ..writeln('DESCRIPTION=${quote(data['description'] as String)}')
     ..writeln('HOMEPAGE=${quote(data['homepage'] as String)}')
-    ..writeln('SRC_URI=${quote('$source -> $archive')}')
-    ..writeln(r'SRC_URI+=" ${CARGO_CRATE_URIS}"')
+    ..writeln(r'SRC_URI="${CARGO_CRATE_URIS}"')
     ..writeln('SRC_URI+=${quote(downloads.map((uri) => ' $uri').join())}')
     ..writeln('S="\${WORKDIR}/"${quote(directory)}')
     ..writeln('LICENSE=${quote(list('license'))}')
@@ -27,6 +25,11 @@ String renderCargoEbuild(
     ..writeln('RDEPEND=${quote(list('dependencies'))}')
     ..writeln(r'DEPEND="${RDEPEND}"')
     ..writeln('BDEPEND+=${quote(' ${list('buildDependencies')}')}')
+    ..writeln('''
+src_unpack() {
+\tunpack "\${FILESDIR}/$archive"
+\tcargo_src_unpack
+}''')
     ..writeln(r'''
 src_prepare() {
 	default

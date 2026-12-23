@@ -77,7 +77,7 @@ package without a flag, add a `package.env` entry with adjusted `CFLAGS` and
 ## CI binary package cache
 
 Portage does not detect `CFLAGS` changes when it reuses cached binary packages.
-Whenever you change these flags or the clang-common USE flags, bump the cache
-volume version in [`.gitlab/image.yml`](../.gitlab/image.yml) (currently
-`civilight-portage-v2`) so CI rebuilds every locally compiled package with the
-new flags.
+The [GitHub Actions cache key](../.github/workflows/image.yml) includes the
+Portage configuration, flavor files, and build code, so edits to those files
+invalidate the cache. Bump `portage-v1` if compatibility changes outside
+those inputs, such as a toolchain ABI change in the upstream stage3.

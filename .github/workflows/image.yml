@@ -22,6 +22,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.discover.outputs.matrix }}
+      portage-key: ${{ steps.portage-key.outputs.digest }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,6 +34,12 @@ jobs:
       - run: dart run test/portage_cache_test.dart
       - id: discover
         run: dart run ci/flavor_matrix.dart
+      - name: Fingerprint the Portage build inputs
+        id: portage-key
+        shell: bash
+        run: |
+          digest=$(git ls-tree HEAD -- config src lib build.dart packages.conf ci/builder_image.dart | sha256sum)
+          echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
 
   image:
     needs: discover
@@ -59,11 +66,12 @@ jobs:
           df -h /var/tmp /mnt
       - name: Restore Portage binary packages
         id: portage
+        continue-on-error: true
         uses: actions/cache/restore@v5
         with:
           path: /var/tmp/civilight-portage/binpkgs
-          key: portage-v1-${{ matrix.src }}-${{ hashFiles('config/**', 'src/**', 'lib/**', 'build.dart', 'packages.conf') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: portage-v1-${{ matrix.src }}-${{ hashFiles('config/**', 'src/**', 'lib/**', 'build.dart', 'packages.conf') }}-
+          key: portage-v1-${{ matrix.src }}-${{ needs.discover.outputs.portage-key }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: portage-v1-${{ matrix.src }}-${{ needs.discover.outputs.portage-key }}-
       - name: Build and verify the image in QEMU
         env:
           FLAVOR: ${{ matrix.src }}
@@ -71,6 +79,7 @@ jobs:
         run: dart run ci/build_and_capture.dart --src "$FLAVOR"
       - name: Save Portage binary packages
         if: ${{ !cancelled() && steps.portage.outcome == 'success' && steps.portage.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
         uses: actions/cache/save@v5
         with:
           path: /var/tmp/civilight-portage/binpkgs

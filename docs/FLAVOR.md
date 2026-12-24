@@ -195,7 +195,8 @@ Add the flavor's login screen to `loginScreenFor` in
 Use `gdm` or `frostnova` for an existing kind of login screen. A new
 display manager needs a new `LoginScreen` value and a matching OCR check.
 
-GitHub Actions builds every flavor on its own standard Ubuntu runner.
+GitHub Actions builds each selected flavor on its own standard Ubuntu runner.
+GNOME is temporarily excluded because it exceeds the six-hour job limit.
 It creates an administrator
 in the first-boot wizard, captures `setup.png` and the login screen, and checks
 the administrator login, sudo, and the root lock over a serial console.

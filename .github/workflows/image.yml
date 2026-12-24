@@ -33,7 +33,8 @@ jobs:
       - run: dart analyze
       - run: dart run test/portage_cache_test.dart
       - id: discover
-        run: dart run ci/flavor_matrix.dart
+        # GNOME currently exceeds the hosted runner's six-hour job limit.
+        run: dart run ci/flavor_matrix.dart --exclude gnome
       - name: Fingerprint the Portage build inputs
         id: portage-key
         shell: bash

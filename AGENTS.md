@@ -154,7 +154,9 @@ When adding a flavor, also add its login-screen check to
 The [GitHub Actions workflow](.github/workflows/image.yml) runs on pushes to
 `main` and on manual dispatch. It analyzes the Dart code, tests Portage cache
 maintenance, and discovers flavors from directories directly under `src/`.
-Each flavor runs on a separate standard `ubuntu-24.04` hosted runner, which
+GNOME is temporarily excluded from Actions because it exceeds the six-hour
+job limit; it remains available for local builds. Each selected flavor runs
+on a separate standard `ubuntu-24.04` hosted runner, which
 is free for this public repository. Each runner removes unused preinstalled
 SDKs to make disk space and builds the Ubuntu 26.04 container recipe from
 `ci/builder_image.dart`. The builder needs an 18 GiB workspace and runs in a

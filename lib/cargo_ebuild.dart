@@ -33,6 +33,10 @@ src_unpack() {
     ..writeln(r'''
 src_prepare() {
 	default
+	# Gentoo's Clang config already selects libc++ EXTENSIVE hardening.
+	sed -i '/^[[:space:]]*-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST[[:space:]]*$/d' \
+		workers/media/CMakeLists.txt || die
+
 	# Build scripts fetch their pinned archives with curl; serve them from
 	# DISTDIR instead (see files/offline-curl).
 	mkdir -p "${T}/offline-bin" || die
